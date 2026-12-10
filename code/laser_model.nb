@@ -1541,10 +1541,9 @@ Cell[BoxData[
 Cell["\<\
 Set ss = 1 and factor. The margin collapses to a form that is manifestly \
 positive for every positive pump, every positive light level and every \
-positive gamma. There is no Hopf bifurcation at any pump. Moreover a1 and a3 \
+positive gamma, so there is no Hopf bifurcation at any pump. And a1 and a3 \
 are also positive, so the lasing state is stable everywhere: no pulsing and \
-no bistability. This is an exact result, not a numerical observation, and it \
-is the single most important structural fact in the project.\
+no bistability. That follows from the algebra alone, with no scan behind it.\
 \>", "Text",ExpressionUUID->"3ca85c65-290b-5847-a1e5-ca01b11e335e"],
 
 Cell[BoxData[
@@ -2180,8 +2179,8 @@ Cell["3.5 What kind of oscillation is it?", "Subsection",ExpressionUUID->"eeb1a7
 Cell["\<\
 Compare the measured period against two different linear predictions. The \
 first uses a2 = w^2, which is valid only exactly at the Hopf crossing. The \
-second uses the imaginary part of the eigenvalue, which is the honest \
-prediction away from the crossing. Comparing all three separates a sine-like \
+second uses the imaginary part of the eigenvalue, which is the prediction to \
+use away from the crossing. Comparing all three separates a sine-like \
 Hopf oscillation from a relaxation oscillation.\
 \>", "Text",ExpressionUUID->"b3b05ed6-a746-8c42-9129-0409b2626807"],
 
@@ -2477,11 +2476,10 @@ dependence\>\"", "]"}], ";",
 e2540598e66a"],
 
 Cell["\<\
-The separation falls rather than grows, so there is no sensitive dependence\
-and no chaos in this window. Reporting the test matters more than the\
-answer: an explicit negative result with evidence is a stronger answer than\
-silence on the question. The same test applied in a different parameter\
-region is where chaos would be sought.\
+The separation falls rather than grows, so there is no sensitive dependence \
+and no chaos in this window. A negative result with the test behind it is \
+worth recording; the same test applied in a different parameter region is \
+where chaos would be sought.\
 \>", "Text",ExpressionUUID->"fce275d8-8eac-0e4f-838e-00ad4fb890f3"],
 
 Cell["4. Stage 3: driving the laser (clock recovery)", "Section",ExpressionUUID->"35d0f09b-2c82-e04a-81a3-e7027ecc8c7c"],
@@ -2501,8 +2499,8 @@ The light spans many decades between pulses. Integrating it directly wastes \
 almost all the solver effort resolving a variable that is exponentially \
 small, and it underflows. Substituting z = log(ii) removes that: z is O(1) \
 across the whole cycle, and the stiffness moves into a linear coefficient \
-that the BDF solver handles. This is the single change that makes the driven \
-runs cheap enough to sweep.\
+that the BDF solver handles. With z in place the driven runs are cheap enough \
+to sweep.\
 \>", "Text",ExpressionUUID->"481b1706-ac34-c343-b3f0-d1d8f9978c81"],
 
 Cell[BoxData[
@@ -2790,7 +2788,7 @@ frequency over a finite band. That band is the tongue.\
 \>", "Text",ExpressionUUID->"badd80b4-3889-064b-b787-328cb333c08c"],
 
 Cell["\<\
-This next cell is the honest test: sweep the detuning and watch the pulse \
+This next cell sweeps the detuning and watches the pulse \
 period track the drive period rather than the free-running period. Where the \
 two coincide over a range of detunings, the laser is locked.\
 \>", "Text",ExpressionUUID->"18bbee13-58b3-844d-8455-a26d0f991013"],
@@ -3132,8 +3130,7 @@ The width over depth is flat, so the width is linear in the depth to within \
 the measurement error. This is the scaling that the Adler equation predicts \
 for one-to-one phase locking: the locked set of a system with phase dynamics \
 dphi/dtau = delta + A m sin(phi) is the interval where delta is smaller than \
-A m in magnitude, which is linear. It is not a square root, and the earlier \
-draft of this work claimed a square root and was wrong.\
+A m in magnitude, so the width grows linearly in the modulation depth.\
 \>", "Text",ExpressionUUID->"9e86a4b6-0919-f341-84ab-60a97d007a32"],
 
 Cell["\<\

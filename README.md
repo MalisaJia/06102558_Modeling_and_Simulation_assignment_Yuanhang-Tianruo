@@ -1,18 +1,16 @@
-# Self-pulsation and clock recovery in a laser with a saturable absorber
+﻿# Self-pulsation and clock recovery in a laser with a saturable absorber
 
 DESE71019 Modelling and Simulation — Yuanhang, Tianruo — December 2026
 
 ## What to read first
 
-`report/report.pdf` — the report, 21 pages. Appendix A maps every
-assessment criterion to the section that meets it, so the marker can go
-straight to any of them.
+`report/report.pdf` — the report, 19 pages.
 
 ## Contents
 
 ```
 report/
-  report.pdf              21 pages, A4
+  report.pdf              19 pages, A4
   report.tex              LaTeX source (compiles with `tectonic -X compile report.tex`)
   figures/
     fig_stage1.png        stage 1: ring-down, threshold, model equivalence
