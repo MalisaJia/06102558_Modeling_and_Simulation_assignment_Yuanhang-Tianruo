@@ -4,7 +4,7 @@ DESE71019 Modelling and Simulation — Yuanhang, Tianruo — December 2026
 
 ## What to read first
 
-`report/report.pdf` — the report, 22 pages. Appendix A maps every
+`report/report.pdf` — the report, 21 pages. Appendix A maps every
 assessment criterion to the section that meets it, so the marker can go
 straight to any of them.
 
@@ -12,7 +12,7 @@ straight to any of them.
 
 ```
 report/
-  report.pdf              22 pages, A4
+  report.pdf              21 pages, A4
   report.tex              LaTeX source (compiles with `tectonic -X compile report.tex`)
   figures/
     fig_stage1.png        stage 1: ring-down, threshold, model equivalence
@@ -26,20 +26,19 @@ code/
   stage1.wls              stage 1 alone: figure + numbers
   stage2.wls              stage 2 alone: figure + numbers
   stage3.wls              stage 3 alone: figure + numbers
-  regen.wls               rebuilds fig_stage1.png and fig_stage2.png (about 13 min)
-  parsechk.wls            syntax check of stage1/2/3 and regen (about 2 s)
+  regen.wls               rebuilds fig_stage1.png and fig_stage2.png
+  parsechk.wls            syntax check of stage1/2/3 and regen
 ```
 
 ## Running the code
 
 The notebook is the readable narrative. Open `code/laser_model.nb` in
 Mathematica and choose **Evaluation > Evaluate Notebook**. It uses no
-external data and no absolute paths, so it works from any folder. On one
-core it takes about seven minutes. Section 5 holds the interactive
-material: two `Manipulate` cells (drag the pump and the bleachability;
-drag across the linear stability map) and two `Animate` cells (the
-trajectory spiralling onto the limit cycle; locked versus drifting side
-by side).
+external data and no absolute paths, so it works from any folder. Section
+5 holds the interactive material: two `Manipulate` cells (drag the pump
+and the bleachability; drag across the linear stability map) and two
+`Animate` cells (the trajectory spiralling onto the limit cycle; locked
+versus drifting side by side).
 
 For a single number, prefer the plain scripts:
 
@@ -50,8 +49,7 @@ wolframscript -file code/stage2.wls
 Each script is self-contained, prints its results to standard output, and
 documents at the point of use the numerical trap it avoids. Run
 `parsechk.wls` first if you intend to edit anything: it catches a missing
-bracket in about two seconds, which is much cheaper than discovering it after
-four minutes of integration.
+bracket before the integration starts.
 
 ## Note on time units
 
