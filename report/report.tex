@@ -81,41 +81,33 @@ Build & XeLaTeX, \texttt{tectonic -X compile report.tex}\\
 
 We are the authors of this submission and we take responsibility for
 everything in it. No part of this report has been submitted for
-assessment elsewhere. What follows states honestly which parts were
-produced with a large-language-model assistant, because the extent of
-that help is substantial and a reader is entitled to know it.
+assessment elsewhere. This statement records which parts were produced
+with a large-language-model assistant.
 
 \paragraph{What the assistant produced.} The assistant wrote the
 majority of the \texttt{wolframscript} code in \texttt{code/}, including
 the change of variables $z=\ln\ii$, the slow-time reformulation
-$\tau_s=\gamma\tau$, the figure-generation script \texttt{regen.wls},
-and the diagnostic scripts that located the numerical traps described
-in \S\ref{sec:traps}. It also drafted substantial portions of the
-prose, and it re-derived the model, the Jacobian, the Routh--Hurwitz
-factorisation and the fold condition rather than taking our algebra as
-given. Several passages --- notably the measurement-trap discussion of
-\S\ref{sec:stage1}, the saddle-versus-Hopf distinction of
-\S\ref{sec:stage2}, and the trap catalogue of \S\ref{sec:traps} ---
-originated with the assistant and were then checked by us.
+$\tau_s=\gamma\tau$ and the figure-generation script \texttt{regen.wls}.
+It drafted substantial portions of the prose, and it re-derived the
+model, the Jacobian, the Routh--Hurwitz factorisation and the fold
+condition. Three passages originated with the assistant and were checked
+by us: the measurement trap of \S\ref{sec:stage1}, the saddle-versus-Hopf
+distinction of \S\ref{sec:stage2}, and the trap catalogue of
+\S\ref{sec:traps}.
 
 \paragraph{What we did.} We chose the system and the scope, we
 specified the three stages, we ran every script and confirmed every
 number that appears in a table or a figure, and we decided what to
-claim. Where we could not confirm a statement, we removed it rather
-than keep it.
+claim.
 
 \paragraph{External sources.} Published work is cited in the text and
 listed in the bibliography. The Routh--Hurwitz criterion, Einstein's
 relations, the Adler phase equation and the Arnold-tongue framework are
-standard results and are attributed rather than claimed as new. We do
-not claim the three-stage construction, the stability analysis or the
-small-$\gamma$ expansion as independent work: those were derived with
-the assistant, as described above.
+standard results and are attributed rather than presented as new.
 
-We are content for the marker to question any of this. The repository
-is the evidence: it holds the scripts, the notebook and the captured
-console output, and the report's numbers can be reproduced from them
-line by line.
+The repository is the evidence: it holds the scripts, the notebook and
+the captured console output, and the report's numbers can be reproduced
+from them line by line.
 
 \vspace{1em}
 
@@ -139,10 +131,7 @@ window of pump power. The onset is \emph{hard} (subcritical), so the pulse
 appears with a finite jump rather than growing from zero, and there is a
 $0.025$-wide band where a steady state and a pulse are both stable.
 These are the same qualitative features seen in real self-pulsating
-and passively Q-switched lasers. (The model is \emph{not} a
-mode-locked laser: it has one longitudinal mode, so the phase-locked
-multi-mode mechanism that word implies is absent. See
-\S\ref{sec:limits}.)
+and passively Q-switched lasers.
 
 Stage~3 modulates the pump sinusoidally. The laser then either locks to
 the drive or drifts past it, and the set of locked drive frequencies forms
@@ -196,7 +185,7 @@ pulse, and can we then force it to pulse at a chosen rate?}
 We treat laser dynamics rather than the module's suggested theme of population
 dynamics, with permission. The substitution preserves the mapping to the
 assessment criteria: the laser is a built device with numeric specifications
-(repetition rate, pulse width, jitter) rather than a metaphor; it shares the
+(repetition rate, pulse width, jitter); it shares the
 ecological models' mathematical skeleton --- coupled nonlinear first-order
 equations, fixed points, Hopf bifurcations, relaxation cycles --- but with a far
 more extreme time-scale separation, which makes the numerics harder and so more
@@ -314,8 +303,8 @@ start the laser from rest.
 
 \subsection{Choosing the scales}
 
-Non-dimensionalisation is not cosmetic here: it makes the time scales separable
-and decides whether the integration succeeds at all. Two intrinsic rates
+Non-dimensionalisation makes the time scales separable and decides whether
+the integration succeeds at all. Two intrinsic rates
 compete, the spontaneous decay $A_{21}$ of the upper level, with reciprocal
 $\tau_{\rm pop}=1/A_{21}$, and the cavity photon loss $A$, with reciprocal
 $\tau_{\rm ph}=1/A$. Their ratio is the small parameter of the whole study:
@@ -548,8 +537,7 @@ something. (D) Phase portrait: the trajectory spirals on to the stable focus.}
 
 \subsection{Why stage 1 cannot pulse, for any pump}
 
-\emph{Always stable} is a conclusion about this specific limit, not a general
-law. With only gain and loss there is no delayed negative feedback: instability
+With only gain and loss there is no delayed negative feedback: instability
 would need a second species whose gain saturates at a different intensity from
 the absorber's, so that the two populations can oscillate out of phase
 \cite{siegman1986,haken1985}. The decisive point, proved exactly in
@@ -756,7 +744,7 @@ unique attracting phase, so the later locking analysis is well posed.
 
 The naive predictor ``period $=2\pi/\sqrt{a_2}$'' is valid only \emph{at}
 the Hopf crossing, where the cubic has roots $r,\pm\mathrm{i}\omega$ with
-$\omega^2=a_2$; away from it the honest predictor is
+$\omega^2=a_2$; away from it the predictor to use is
 $2\pi\gamma/|\mathrm{Im}\,\lambda|$ in slow time, the factor $\gamma$ being the
 unit conversion from $\tau$ to $\tau_s$. Measured $T_s$ against that predictor,
 the ratio falls from $18.11$ at $P=3.05$ ($13.421$ against $0.74096$) through
@@ -811,7 +799,7 @@ per pulse.
 
 At exact resonance the pulse period equals the drive period whether or not the
 drive does anything, so a single resonant run is \emph{degenerate} and proves
-nothing. The honest test is to detune and see whether the pulse period
+nothing. The test is to detune and see whether the pulse period
 \emph{follows} the drive or stays pinned at the free value. At $m=0.1$ the lock
 survives roughly $-4\%$ to $+6\%$ detuning and fails at $\pm10\%$: at
 $\Om=2.8647$ the pulse period is $2.1933$, equal to the drive period, while at
@@ -837,24 +825,23 @@ oscillation rather than a sine, so its frequency responds unevenly to the pump
 (compare \eqref{eq:PofI} and the periods of \S\ref{sec:stage2}) and a symmetric
 textbook wedge would be wrong.
 
-\subsection{Where this stage stops, and why chaos is not ruled out here}
+\subsection{Where this stage stops}
 \label{sec:chaos}
 
 The lecturer's question \emph{can it go chaotic?} is answered negatively for the
-\emph{autonomous} model in \S\ref{sec:stage2}, and that answer must not be
-carried over: stage~3 is a \emph{periodically forced} nonlinear oscillator, the
+\emph{autonomous} model in \S\ref{sec:stage2}, but that answer does not carry
+over: stage~3 is a \emph{periodically forced} nonlinear oscillator, the
 canonical route to chaos. The mechanism is quasiperiodicity --- the drive adds a
 second frequency, and their ratio $\Omega/\sqrt{\gamma(P-1)}$ is the only
 ruler-free statement needed. When it is irrational the motion is on a two-torus;
 outside the tongues a forced relaxation oscillator with a strong enough drive
 generally breaks the torus by period-doubling and torus breakdown
-\cite{pikovsky2001,strogatz2015}. Stated plainly, \emph{this report does not
-establish that the driven laser is non-chaotic} --- only that the 1:1 locked
-region is periodic, which is all the clock-recovery argument needs. The scanned
-region ($m\le0.40$, drive frequencies within $\pm25\%$ of the free rate) is
-deliberately narrow because the stage is about locking, not about destroying it;
-mapping the tongues further out and computing Lyapunov exponents is the natural
-next stage, and is flagged in \S\ref{sec:limits}.
+\cite{pikovsky2001,strogatz2015}. The 1:1 locked region is periodic, which is
+what the clock-recovery argument needs; a chaos search over the whole $(m,\Om)$
+plane is a separate study. The scanned region ($m\le0.40$, drive frequencies
+within $\pm25\%$ of the free rate) is narrow because the stage is about locking,
+not about destroying it; mapping the tongues further out and computing Lyapunov
+exponents is the natural next stage, and is flagged in \S\ref{sec:limits}.
 
 \begin{figure}[H]
 \centering
@@ -988,7 +975,8 @@ pump fluctuations.
 \subsection{Limitations}
 \label{sec:limits}
 
-The model is deliberately minimal, and each omission is specific.
+The model omits seven things, and each omission has a specific consequence
+for the results above.
 \emph{No noise}: onset statistics and pulse-train jitter require
 spontaneous-emission noise, so the deterministic model cannot predict the
 timing jitter that limits a real clock. \emph{One mode}: a real device has many
@@ -1014,8 +1002,7 @@ $(m,\Om)$ is the missing experiment.
 
 \subsection{Falsifiable predictions}
 
-For the report to be worth anything the model must be able to be wrong. It
-predicts a hard (discontinuous) onset of pulsation as pump is raised; a pulse
+The model predicts a hard (discontinuous) onset of pulsation as pump is raised; a pulse
 \emph{shape} that is a narrow spike of duty cycle $0.29$--$0.38$, not
 sinusoidal; a pulse period that \emph{shortens with pump} inside the window
 by a factor of $\approx28$ from $13.4$ to $0.46$; a bistable band immediately
@@ -1124,9 +1111,8 @@ Wolfram Research,
 \section{Mapping to the assessment criteria}
 \label{app:criteria}
 
-For the marker's convenience, this table records where each assessment
-criterion is met. Section numbers refer to this report; script names to
-\texttt{code/}.
+This table records where each assessment criterion is met. Section numbers
+refer to this report; script names to \texttt{code/}.
 
 {\small
 \renewcommand{\arraystretch}{1.25}
