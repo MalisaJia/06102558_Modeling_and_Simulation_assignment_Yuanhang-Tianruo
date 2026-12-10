@@ -50,12 +50,11 @@ re-deriving anything.\
 \>", "Text",ExpressionUUID->"e56ad053-f3a1-894b-b8bb-c435dee45162"],
 
 Cell["\<\
-The three stages are cumulative. Stage 1 is the smallest model that lases. \
-Stage 2 adds the saturable absorber. Stage 3 drives the pump periodically. \
-Each stage ends by naming the behaviour that the next stage has to add, so \
-the progression is deliberate rather than arbitrary. This is the structure \
-the assessment asks for: start from the smallest meaningful model and \
-increase complexity to capture new behaviour.\
+The three stages are cumulative. Stage 1 is the smallest model that lases.\
+Stage 2 adds the saturable absorber. Stage 3 drives the pump periodically.\
+Each stage ends by naming the behaviour that the next stage has to add, so\
+the progression is deliberate rather than arbitrary: every stage is the\
+smallest model that shows the behaviour it is meant to explain.\
 \>", "Text",ExpressionUUID->"e4a7a18a-59ce-404c-8e26-e41e25b9736e"],
 
 Cell["Notation, and two traps in the choice of symbols", "Subsection",ExpressionUUID->"25004003-46ca-e74b-836e-19274b0893fe"],
@@ -1832,9 +1831,9 @@ ss):\>\"", "]"}], ";",
 c1824a461d01"],
 
 Cell["\<\
-This sweep is an ensemble experiment over a parameter, which is what the \
-assessment asks for under sensitivity to parameters. The same scan repeated \
-over initial conditions is the bistability test in Section 3.4.\
+This sweep is an ensemble experiment over a parameter, which is the direct\
+test of sensitivity to that parameter. The same scan repeated over initial\
+conditions is the bistability test in Section 3.4.\
 \>", "Text",ExpressionUUID->"da8e8782-d810-384b-ab60-b04693e2a773"],
 
 Cell["3.3 The fold, and the two bistable bands", "Subsection",ExpressionUUID->"f9e873cf-d066-6842-a63b-f10ad0d9c0b3"],
@@ -2043,10 +2042,10 @@ Cell[BoxData[
 472c599779d0"],
 
 Cell["\<\
-The hysteresis. A dark start and a bright start at the same pump must be \
-compared, because if they settle on different attractors the answer depends \
-on history. This is an ensemble over initial conditions, which is exactly \
-what the assessment asks for alongside the parameter ensembles.\
+The hysteresis. A dark start and a bright start at the same pump must be\
+compared, because if they settle on different attractors the answer depends\
+on history. This is an ensemble over initial conditions, complementing the\
+parameter ensembles above.\
 \>", "Text",ExpressionUUID->"b43cf991-2e96-7648-81cf-153af831b00f"],
 
 Cell[BoxData[
@@ -2478,11 +2477,11 @@ dependence\>\"", "]"}], ";",
 e2540598e66a"],
 
 Cell["\<\
-The separation falls rather than grows, so there is no sensitive dependence \
-and no chaos in this window. Reporting the test matters more than the answer: \
-the assessment asks for chaos to be analysed, and an explicit negative result \
-with evidence is a stronger answer than silence. The same test applied in a \
-different parameter region is where chaos would be sought.\
+The separation falls rather than grows, so there is no sensitive dependence\
+and no chaos in this window. Reporting the test matters more than the\
+answer: an explicit negative result with evidence is a stronger answer than\
+silence on the question. The same test applied in a different parameter\
+region is where chaos would be sought.\
 \>", "Text",ExpressionUUID->"fce275d8-8eac-0e4f-838e-00ad4fb890f3"],
 
 Cell["4. Stage 3: driving the laser (clock recovery)", "Section",ExpressionUUID->"35d0f09b-2c82-e04a-81a3-e7027ecc8c7c"],
