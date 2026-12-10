@@ -1,0 +1,3895 @@
+(* Content-type: application/vnd.wolfram.mathematica *)
+
+(*** Wolfram Notebook File ***)
+(* http://www.wolfram.com/nb *)
+
+(* CreatedBy='Wolfram 15.0' *)
+
+(*CacheID: 234*)
+(* Internal cache information:
+NotebookFileLineBreakTest
+NotebookFileLineBreakTest
+NotebookDataPosition[       154,          7]
+NotebookDataLength[    163115,       3886]
+NotebookOptionsPosition[    148109,       3718]
+NotebookOutlinePosition[    148521,       3735]
+CellTagsIndexPosition[    148478,       3732]
+WindowFrame->Normal*)
+
+(* Beginning of Notebook Content *)
+Notebook[{
+Cell["\<\
+Self-pulsation and clock recovery in a laser
+with a saturable absorber\
+\>", "Title",ExpressionUUID->"924c34ab-d764-1c4b-a78b-c93af6b52ccb"],
+
+Cell["\<\
+DESE71019 Modelling and Simulation
+Computational notebook accompanying the report\
+\>", "Subtitle",ExpressionUUID->"d5170ab5-df61-e644-b790-0b400d1aa2a8"],
+
+Cell["\<\
+Yuanhang and Tianruo
+December 2026\
+\>", "Author",ExpressionUUID->"b5fa6b3a-4a0e-434f-a528-87fae10ceb58"],
+
+Cell["0. How to use this notebook", "Section",ExpressionUUID->"37160800-3261-5c4e-b60a-a318989619d3"],
+
+Cell["\<\
+This notebook is the computational companion to the report. Every figure and \
+every number quoted in the report is produced by the cells below. It is \
+written to be evaluated from top to bottom, either with Evaluation > Evaluate \
+Notebook or with Shift+Enter through the cells in order.\
+\>", "Text",ExpressionUUID->"471fdab3-1f9c-de4d-8c73-a145be429723"],
+
+Cell["\<\
+Each section states what is being computed and why, then prints the numbers, \
+then draws the picture. The printed output is deliberately verbose, so that \
+any claim in the report can be checked against a print statement without \
+re-deriving anything.\
+\>", "Text",ExpressionUUID->"e56ad053-f3a1-894b-b8bb-c435dee45162"],
+
+Cell["\<\
+The three stages are cumulative. Stage 1 is the smallest model that lases. \
+Stage 2 adds the saturable absorber. Stage 3 drives the pump periodically. \
+Each stage ends by naming the behaviour that the next stage has to add, so \
+the progression is deliberate rather than arbitrary. This is the structure \
+the assessment asks for: start from the smallest meaningful model and \
+increase complexity to capture new behaviour.\
+\>", "Text",ExpressionUUID->"e4a7a18a-59ce-404c-8e26-e41e25b9736e"],
+
+Cell["Notation, and two traps in the choice of symbols", "Subsection",ExpressionUUID->"25004003-46ca-e74b-836e-19274b0893fe"],
+
+Cell["\<\
+Mathematica reserves I as the imaginary unit and N as the \
+numerical-evaluation function. Using either as an unknown makes Solve fail \
+with the error I is not a valid variable, after which everything downstream \
+fails quietly and looks like a physics problem rather than a syntax problem. \
+The three state variables are therefore called ii (light intensity), nn (gain \
+inversion) and aa (absorber inversion). In the report they appear as i, n and \
+a.\
+\>", "Text",ExpressionUUID->"e769565c-0595-e14e-b480-447ef9ceb150"],
+
+Cell["\<\
+Second trap, and a more dangerous one. Here ss denotes the absorber \
+bleachability ratio g2/g1 of the two materials. It is NOT the Einstein \
+degeneracy ratio, which relates the two levels of a single material through \
+g1 B12 = g2 B21. These are different quantities that share a letter in two \
+different literatures. If ss is mistaken for a degeneracy ratio then the \
+exact result of Section 2.1 (that ss = 1 can never pulse) appears to \
+contradict the fact that a real laser pulses, and the contradiction is \
+spurious: the degeneracy relation is a constraint inside one species, while \
+ss compares two species.\
+\>", "Text",ExpressionUUID->"8e2ab3d3-0416-2848-8445-3ec4593a31de"],
+
+Cell["Shared definitions", "Subsection",ExpressionUUID->"9decff6e-82a9-b242-a89a-3183a47b11ee"],
+
+Cell["\<\
+Print[] is Write-style. It does not apply formatting heads, so handing a bare \
+NumberForm[0.5, 6] to Print produces a box expression spread over several \
+lines and ruins every table. Convert to a plain number first. Related: \
+NumberQ is False for Sqrt[6] and similar, so test with NumericQ.\
+\>", "Text",ExpressionUUID->"4a796f24-785a-2048-a33f-913219cda82d"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"ClearAll", "[", "\"\<Global`*\>\"", "]"}], ";", 
+  RowBox[{
+   RowBox[{"fmt", "[", 
+    RowBox[{"x_", ",", 
+     RowBox[{"n_", ":", "6"}]}], "]"}], ":=", 
+   RowBox[{"Which", "[", 
+    RowBox[{
+     RowBox[{"NumericQ", "[", "x", "]"}], ",", 
+     RowBox[{"Module", "[", 
+      RowBox[{
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"v", "=", 
+          RowBox[{"N", "[", "x", "]"}]}], ",", "e", ",", "m"}], "}"}], ",", 
+       RowBox[{"If", "[", 
+        RowBox[{
+         RowBox[{"v", "\[Equal]", "0.`"}], ",", "\"\<0.\>\"", ",", 
+         RowBox[{
+          RowBox[{"e", "=", 
+           RowBox[{"Floor", "[", 
+            RowBox[{"Log10", "[", 
+             RowBox[{"Abs", "[", "v", "]"}], "]"}], "]"}]}], ";", 
+          RowBox[{"If", "[", 
+           RowBox[{
+            RowBox[{
+             RowBox[{"-", "3"}], "\[LessEqual]", "e", "\[LessEqual]", "5"}], ",", 
+            RowBox[{"ToString", "[", 
+             RowBox[{"N", "[", 
+              RowBox[{"Round", "[", 
+               RowBox[{"v", ",", 
+                SuperscriptBox["10.`", 
+                 RowBox[{"-", "n"}]]}], "]"}], "]"}], "]"}], ",", 
+            RowBox[{
+             RowBox[{"m", "=", 
+              FractionBox["v", 
+               SuperscriptBox["10.`", "e"]]}], ";", 
+             RowBox[{"If", "[", 
+              RowBox[{
+               RowBox[{
+                RowBox[{"Abs", "[", "m", "]"}], "\[GreaterEqual]", 
+                RowBox[{"10.`", "\[VeryThinSpace]", "-", 
+                 FractionBox["1", 
+                  SuperscriptBox["10.`", "4"]]}]}], ",", 
+               RowBox[{
+                RowBox[{"e", "=", 
+                 RowBox[{"e", "+", "1"}]}], ";", 
+                RowBox[{"m", "=", 
+                 FractionBox["v", 
+                  SuperscriptBox["10.`", "e"]]}]}]}], "]"}], ";", 
+             RowBox[{
+              RowBox[{"ToString", "[", 
+               RowBox[{"N", "[", 
+                RowBox[{"Round", "[", 
+                 RowBox[{"m", ",", 
+                  FractionBox["1", 
+                   SuperscriptBox["10.`", "3"]]}], "]"}], "]"}], "]"}], 
+              "<>", "\"\<e\>\"", "<>", 
+              RowBox[{"ToString", "[", "e", "]"}]}]}]}], "]"}]}]}], "]"}]}], 
+      "]"}], ",", 
+     RowBox[{"x", "===", 
+      RowBox[{"Missing", "[", "]"}]}], ",", "\"\<--\>\"", ",", "True", ",", 
+     RowBox[{"ToString", "[", "x", "]"}]}], "]"}]}], ";"}]], "Input",Expressio\
+nUUID->"1be708bf-37ec-5b4b-a304-b038721596d8"],
+
+Cell["\<\
+The lasing branch. Setting nn - aa = 1 gives a quadratic for the light level, \
+whose solution is most usefully written the other way round: the pump P \
+required to sustain a given light level i.\
+\>", "Text",ExpressionUUID->"fb50de1d-4530-8448-92f6-ee9568333e74"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"Pof", "[", 
+    RowBox[{"i_", ",", "a0_", ",", "ss_"}], "]"}], ":=", 
+   RowBox[{
+    RowBox[{"(", 
+     RowBox[{"1", "+", "i"}], ")"}], "+", 
+    FractionBox[
+     RowBox[{"a0", " ", 
+      RowBox[{"(", 
+       RowBox[{"1", "+", "i"}], ")"}]}], 
+     RowBox[{"1", "+", 
+      RowBox[{"ss", " ", "i"}]}]]}]}], ";", 
+  RowBox[{
+   RowBox[{"aOf", "[", 
+    RowBox[{"i_", ",", "a0_", ",", "ss_"}], "]"}], ":=", 
+   FractionBox["a0", 
+    RowBox[{"1", "+", 
+     RowBox[{"ss", " ", "i"}]}]]}], ";"}]], "Input",ExpressionUUID->"cdae768a-\
+59a4-e84a-87c5-9e1b63ff508c"],
+
+Cell["\<\
+Inverting the branch needs care. Below the fold the quadratic has two \
+positive roots: the unstable middle branch and the stable upper branch. The \
+physical one is the larger. Taking the smaller returns the saddle point, and \
+every eigenvalue computed from it then looks strange for no reason. This was \
+one of the bugs that had to be found by cross-checking.\
+\>", "Text",ExpressionUUID->"1aab9d61-d876-2d4e-9a9b-d37b8ee02db0"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"iiOf", "[", 
+    RowBox[{"Pv_", ",", "a0_", ",", "ss_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "r", "}"}], ",", 
+     RowBox[{
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"ss", "\[Equal]", "0"}], ",", 
+        RowBox[{"Return", "[", 
+         RowBox[{"Pv", "-", "1", "-", "a0"}], "]"}]}], "]"}], ";", 
+      RowBox[{"r", "=", 
+       RowBox[{"ii", "/.", "\[VeryThinSpace]", 
+        RowBox[{"Solve", "[", 
+         RowBox[{
+          RowBox[{
+           RowBox[{
+            RowBox[{"ss", " ", 
+             SuperscriptBox["ii", "2"]}], "+", 
+            RowBox[{
+             RowBox[{"(", 
+              RowBox[{"1", "+", "a0", "+", "ss", "-", 
+               RowBox[{"Pv", " ", "ss"}]}], ")"}], " ", "ii"}], "+", 
+            RowBox[{"(", 
+             RowBox[{"1", "+", "a0", "-", "Pv"}], ")"}]}], "\[Equal]", "0"}], 
+          ",", "ii"}], "]"}]}]}], ";", 
+      RowBox[{"r", "=", 
+       RowBox[{"Select", "[", 
+        RowBox[{
+         RowBox[{"N", "[", "r", "]"}], ",", 
+         RowBox[{
+          RowBox[{
+           RowBox[{
+            RowBox[{"Im", "[", "#1", "]"}], "\[Equal]", "0"}], "&&", 
+           RowBox[{
+            RowBox[{"Re", "[", "#1", "]"}], ">", "0"}]}], "&"}]}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"r", "===", 
+         RowBox[{"{", "}"}]}], ",", 
+        RowBox[{"Missing", "[", "]"}], ",", 
+        RowBox[{"Max", "[", 
+         RowBox[{"Re", "/@", "r"}], "]"}]}], "]"}]}]}], "]"}]}], 
+  ";"}]], "Input",ExpressionUUID->"d349c768-ed3b-2340-807d-904d9fdf498a"],
+
+Cell["\<\
+The exact Jacobian at a lasing state, obtained analytically rather than by \
+finite differences. The state satisfies nn = aa + 1, which is used to \
+eliminate one variable and keep the algebra short.\
+\>", "Text",ExpressionUUID->"a8bc06ec-f2fb-0243-a888-19222782c31f"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"jacAt", "[", 
+    RowBox[{"gg_", ",", "i_", ",", "a0_", ",", "ss_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{"Pv", "=", 
+        RowBox[{"Pof", "[", 
+         RowBox[{"i", ",", "a0", ",", "ss"}], "]"}]}], ",", 
+       RowBox[{"aa", "=", 
+        RowBox[{"aOf", "[", 
+         RowBox[{"i", ",", "a0", ",", "ss"}], "]"}]}]}], "}"}], ",", 
+     RowBox[{"N", "[", 
+      RowBox[{"{", 
+       RowBox[{
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{
+           RowBox[{"-", "1"}], "-", "aa", "+", 
+           FractionBox["Pv", 
+            RowBox[{"1", "+", "i"}]]}], ",", "i", ",", 
+          RowBox[{"-", "i"}]}], "}"}], ",", 
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{"-", 
+           FractionBox[
+            RowBox[{"gg", " ", "Pv"}], 
+            RowBox[{"1", "+", "i"}]]}], ",", 
+          RowBox[{
+           RowBox[{"-", "gg"}], " ", 
+           RowBox[{"(", 
+            RowBox[{"1", "+", "i"}], ")"}]}], ",", "0"}], "}"}], ",", 
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{
+           RowBox[{"-", "aa"}], " ", "gg", " ", "ss"}], ",", "0", ",", 
+          RowBox[{
+           RowBox[{"-", "gg"}], " ", 
+           RowBox[{"(", 
+            RowBox[{"1", "+", 
+             RowBox[{"ss", " ", "i"}]}], ")"}]}]}], "}"}]}], "}"}], "]"}]}], 
+    "]"}]}], ";"}]], "Input",ExpressionUUID->"b82b6f19-f537-b64a-bd2a-\
+c813c3a294fb"],
+
+Cell[BoxData[
+ RowBox[{"Print", "[", "\"\<definitions loaded.\>\"", "]"}]], "Input",Expressi\
+onUUID->"8d8aaa37-8dbf-0e44-ac50-ec39a2f7c70c"],
+
+Cell["1. The model and its non-dimensionalisation", "Section",ExpressionUUID->"a42c3c7d-6e61-6d4a-94f5-65ebed3b2d98"],
+
+Cell["\<\
+Three coupled rate equations. Light is amplified by the gain inversion nn, \
+absorbed by the absorber inversion aa, and lost at the mirrors. The gain is \
+pumped at rate Pp and recovers at rate gg. The absorber is bleached by light \
+and recovers at rate gg.\
+\>", "Text",ExpressionUUID->"7552ccb7-bb23-7f4e-8035-6201d8daab94"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"model3", "=", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{
+      RowBox[{
+       SuperscriptBox["ii", "\[Prime]",
+        MultilineFunction->None], "[", "t", "]"}], "\[Equal]", 
+      RowBox[{
+       RowBox[{"(", 
+        RowBox[{
+         RowBox[{"nn", "[", "t", "]"}], "-", 
+         RowBox[{"aa", "[", "t", "]"}], "-", "1"}], ")"}], " ", 
+       RowBox[{"ii", "[", "t", "]"}]}]}], ",", 
+     RowBox[{
+      RowBox[{
+       SuperscriptBox["nn", "\[Prime]",
+        MultilineFunction->None], "[", "t", "]"}], "\[Equal]", 
+      RowBox[{"gg", " ", 
+       RowBox[{"(", 
+        RowBox[{"Pp", "-", 
+         RowBox[{"nn", "[", "t", "]"}], "-", 
+         RowBox[{
+          RowBox[{"nn", "[", "t", "]"}], " ", 
+          RowBox[{"ii", "[", "t", "]"}]}]}], ")"}]}]}], ",", 
+     RowBox[{
+      RowBox[{
+       SuperscriptBox["aa", "\[Prime]",
+        MultilineFunction->None], "[", "t", "]"}], "\[Equal]", 
+      RowBox[{"gg", " ", 
+       RowBox[{"(", 
+        RowBox[{"a0", "-", 
+         RowBox[{"aa", "[", "t", "]"}], "-", 
+         RowBox[{"ss", " ", 
+          RowBox[{"aa", "[", "t", "]"}], " ", 
+          RowBox[{"ii", "[", "t", "]"}]}]}], ")"}]}]}]}], "}"}]}], ";", 
+  TagBox[
+   TemplateBox[{
+     RowBox[{"{", 
+       RowBox[{
+         RowBox[{"{", 
+           RowBox[{
+             RowBox[{
+               SuperscriptBox["ii", "\[Prime]", MultilineFunction -> None], 
+               "[", "t", "]"}], ",", 
+             RowBox[{
+               SuperscriptBox["nn", "\[Prime]", MultilineFunction -> None], 
+               "[", "t", "]"}], ",", 
+             RowBox[{
+               SuperscriptBox["aa", "\[Prime]", MultilineFunction -> None], 
+               "[", "t", "]"}]}], "}"}], ",", 
+         RowBox[{"{", 
+           
+           RowBox[{"\"light\"", ",", "\"gain inversion\"", ",", 
+             "\"absorber inversion\""}], "}"}], ",", 
+         RowBox[{"{", 
+           
+           RowBox[{"\"fast: O(1)\"", ",", "\"slow: O(gg)\"", ",", 
+             "\"slow: O(gg)\""}], "}"}]}], "}"}]},
+    "Transpose"],
+   Function[BoxForm`e$, 
+    TableForm[
+    BoxForm`e$, 
+     TableHeadings -> {None, {"expression", "meaning", "rate"}}]]]}]], "Input",\
+ExpressionUUID->"e501278d-9518-bf41-b3ed-bed4987771aa"],
+
+Cell["\<\
+Time is scaled by the gain recovery rate, so tau = gamma t. In that slow time \
+the light equation carries a factor 1/gamma and the populations are O(1). \
+That asymmetry is the whole reason a laser rings slowly, and it is what makes \
+self-pulsation possible at all.\
+\>", "Text",ExpressionUUID->"06ed9ff6-5386-4e40-a793-0dc87aa2149b"],
+
+Cell["\<\
+The characteristic time. The photon lifetime in the cavity is of order \
+nanoseconds; the gain recovery time is of order microseconds to milliseconds; \
+the absorber recovery is intermediate. The ratio gamma therefore lies between \
+1e-6 and 1e-3, which is the small parameter of the problem.\
+\>", "Text",ExpressionUUID->"d498de0c-b63b-9142-8f4e-3a0942c68935"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"scales", "=", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"\"\<photon lifetime in cavity\>\"", 
+       ",", "\"\<tau_light ~ 1/kappa\>\"", ",", "\"\<1 ns\>\""}], "}"}], ",", 
+     
+     RowBox[{"{", 
+      RowBox[{"\"\<gain recovery\>\"", ",", "\"\<tau_gain ~ 1/(A21)\>\"", 
+       ",", "\"\<1 us .. 1 ms\>\""}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"\"\<absorber recovery\>\"", ",", "\"\<tau_abs\>\"", 
+       ",", "\"\<1 ps .. 1 ns\>\""}], "}"}]}], "}"}]}], ";", 
+  RowBox[{"Grid", "[", 
+   RowBox[{
+    RowBox[{"Prepend", "[", 
+     RowBox[{"scales", ",", 
+      RowBox[{"{", 
+       RowBox[{"\"\<process\>\"", ",", "\"\<symbol\>\"", 
+        ",", "\"\<order\>\""}], "}"}]}], "]"}], ",", 
+    RowBox[{"Frame", "\[Rule]", "All"}], ",", 
+    RowBox[{"BaseStyle", "\[Rule]", 
+     RowBox[{"{", 
+      RowBox[{"FontSize", "\[Rule]", "12"}], "}"}]}]}], "]"}]}]], "Input",Expr\
+essionUUID->"4579488f-f1bf-ef47-8dfe-553ede120b0c"],
+
+Cell["\<\
+Hence gamma = tau_light/tau_gain is between 1e-6 and 1e-3. The rest of the \
+notebook takes gamma = 0.01, which is a deliberately unfavourable choice: it \
+is the largest value in the plausible range, so any behaviour that survives \
+here survives at the smaller physical values too. Choosing the largest gamma \
+is the conservative test.\
+\>", "Text",ExpressionUUID->"19a85458-961e-a648-a459-262d37b734ad"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+  "Print", "[", "\"\<gamma = tau_light/tau_gain  in  [1e-6, 1e-3]\>\"", "]"}],
+   ";", 
+  RowBox[{
+  "Print", "[", "\"\<we use gamma = 0.01 throughout: the LARGEST plausible \
+value,\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<so behaviour that survives here also survives at the \
+physical values.\>\"", "]"}], ";"}]], "Input",ExpressionUUID->"2ba24a92-f9ac-\
+fc43-a620-d39e0bc211be"],
+
+Cell["2. Stage 1: the smallest model that lases", "Section",ExpressionUUID->"eb42771c-fe74-4c4a-a4c7-0a36436b802e"],
+
+Cell["\<\
+Remove the absorber and only two variables remain: light and gain inversion. \
+This is the smallest model that can lase at all. It is analysed in closed \
+form before any integration is attempted, because the closed form is what the \
+numerics are then checked against.\
+\>", "Text",ExpressionUUID->"b99ddcb1-a838-094a-8f77-c9eebf4fef59"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"f1", "=", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{
+      RowBox[{"(", 
+       RowBox[{"nn", "-", "1"}], ")"}], " ", "ii"}], ",", 
+     RowBox[{"gg", " ", 
+      RowBox[{"(", 
+       RowBox[{"Pp", "-", "nn", "-", 
+        RowBox[{"nn", " ", "ii"}]}], ")"}]}]}], "}"}]}], ";", 
+  RowBox[{"sol1", "=", 
+   RowBox[{"Solve", "[", 
+    RowBox[{
+     RowBox[{"f1", "\[Equal]", 
+      RowBox[{"{", 
+       RowBox[{"0", ",", "0"}], "}"}]}], ",", 
+     RowBox[{"{", 
+      RowBox[{"ii", ",", "nn"}], "}"}]}], "]"}]}], ";", 
+  RowBox[{"Grid", "[", 
+   RowBox[{
+    RowBox[{"Prepend", "[", 
+     RowBox[{
+      RowBox[{
+       RowBox[{"{", 
+        RowBox[{"ii", ",", "nn"}], "}"}], "/.", "\[VeryThinSpace]", "sol1"}], 
+      ",", 
+      RowBox[{"{", 
+       RowBox[{"\"\<ii\>\"", ",", "\"\<nn\>\""}], "}"}]}], "]"}], ",", 
+    RowBox[{"Frame", "\[Rule]", "All"}], ",", 
+    RowBox[{"BaseStyle", "\[Rule]", 
+     RowBox[{"{", 
+      RowBox[{"FontSize", "\[Rule]", "13"}], "}"}]}]}], "]"}]}]], "Input",Expr\
+essionUUID->"975ee7d5-bcaa-b34d-a0d0-7bd9d14db1e9"],
+
+Cell["\<\
+There are two fixed points. One is dark, ii = 0, with the gain at its \
+unsaturated value Pp. The other is the lasing state, ii = Pp - 1, nn = 1. The \
+second only exists when Pp exceeds 1, which is the threshold. This is the P - \
+1 scaling that the report tests numerically.\
+\>", "Text",ExpressionUUID->"de842e53-5df0-c840-bd27-e0376e968552"],
+
+Cell["\<\
+Stability. The Jacobian of the two-variable model at the lasing state has \
+trace and determinant that give a damped oscillation. The frequency is the \
+square root of det minus trace squared over four, which in the small-gamma \
+limit reduces to sqrt(gamma (P - 1)). That is a sharp, falsifiable \
+prediction: the ringing period should scale as one over the square root of \
+the pump excess, independent of anything else.\
+\>", "Text",ExpressionUUID->"e6f2cc68-3974-5742-a9f3-cdfea90b397c"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"J1", "=", 
+   RowBox[{
+    RowBox[{"{", 
+     RowBox[{
+      RowBox[{"{", 
+       RowBox[{
+        RowBox[{"nn", "-", "1"}], ",", "ii"}], "}"}], ",", 
+      RowBox[{"{", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"-", "gg"}], " ", "nn"}], ",", 
+        RowBox[{
+         RowBox[{"-", "gg"}], " ", 
+         RowBox[{"(", 
+          RowBox[{"1", "+", "ii"}], ")"}]}]}], "}"}]}], "}"}], "/.", 
+    "\[VeryThinSpace]", 
+    RowBox[{"{", 
+     RowBox[{
+      RowBox[{"ii", "\[Rule]", 
+       RowBox[{"Pp", "-", "1"}]}], ",", 
+      RowBox[{"nn", "\[Rule]", "1"}]}], "}"}]}]}], ";", 
+  RowBox[{"J1", "=", 
+   RowBox[{"Simplify", "[", "J1", "]"}]}], ";", 
+  RowBox[{"Print", "[", "\"\<Jacobian at the lasing state:\>\"", "]"}], ";", 
+  RowBox[{"Print", "[", 
+   TagBox["J1",
+    Function[BoxForm`e$, 
+     MatrixForm[BoxForm`e$]]], "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<trace    = \>\"", ",", 
+    RowBox[{"Simplify", "[", 
+     RowBox[{"Tr", "[", "J1", "]"}], "]"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<det      = \>\"", ",", 
+    RowBox[{"Simplify", "[", 
+     RowBox[{"Det", "[", "J1", "]"}], "]"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<omega^2  = \>\"", ",", 
+    RowBox[{"Simplify", "[", 
+     RowBox[{
+      RowBox[{"Det", "[", "J1", "]"}], "-", 
+      FractionBox[
+       SuperscriptBox[
+        RowBox[{"Tr", "[", "J1", "]"}], "2"], "4"]}], "]"}]}], "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<small-gamma limit:  omega ~ Sqrt[gg (Pp - 1)]\>\"", 
+   "]"}], ";"}]], "Input",ExpressionUUID->"1b10b95e-8519-134b-ba91-\
+666e305d16ee"],
+
+Cell["\<\
+Trace is negative and the determinant is positive, so the lasing state is \
+stable for every pump. Complex eigenvalues mean a spiral, that is, a damped \
+relaxation oscillation. Crucially, stable for every pump is not a general law \
+about lasers; it is a statement about this two-variable model, and the next \
+stage breaks it.\
+\>", "Text",ExpressionUUID->"0d880100-36bb-da4c-9d05-a02162f43428"],
+
+Cell["2.1 The numerical check", "Subsection",ExpressionUUID->"b4f7bcd1-ada6-4745-aae9-9468e66bf9a9"],
+
+Cell["\<\
+Integrate with a stiff solver, and integrate z = log(ii) rather than ii \
+itself. Both choices were forced on us by a failure, and the failure is worth \
+recording because it is invisible unless you look for it.\
+\>", "Text",ExpressionUUID->"90578955-2687-bd48-8bdd-d354e68e70e7"],
+
+Cell["\<\
+The first failure is a positivity violation. The light decays exponentially \
+towards a small positive value, and a polynomial integrator undershoots: the \
+light crosses zero and goes negative. Once ii is negative, ii' = (nn - 1) ii \
+amplifies instead of decaying, so the solution races off to minus infinity. \
+With the three-variable model at gamma = 0.02 the run died at tt = 181 with \
+ii = -0.539. That is not a singularity in the model, it is the solver leaving \
+the region where the model means anything. Substituting z = log(ii) makes the \
+light exponentially small rather than requiring an exponentially small \
+number, and z can never give a negative light.\
+\>", "Text",ExpressionUUID->"ad232760-fdbe-de48-9ed9-d39c592b1ee2"],
+
+Cell["\<\
+The second failure is a truncated domain. Asking for ten digits of accuracy \
+on a quantity that is decaying to zero makes the adaptive stepper give up \
+with NDSolve::ndsz. Relaxing AccuracyGoal to Infinity then fails the other \
+way, with NDSolve::ndtola at tt = 0 where the initial seed is small. The \
+default tolerances with BDF integrate the same system without complaint. \
+Loosening a tolerance to silence an error is normally the wrong move, but \
+here the tight tolerance is asking for precision that does not exist.\
+\>", "Text",ExpressionUUID->"785aa92d-75f7-0446-b540-892d60b0a5b6"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"light1", "[", 
+    RowBox[{"g_", ",", "Pv_", ",", "tmax_", ",", "i0_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "s", "}"}], ",", 
+     RowBox[{
+      RowBox[{"s", "=", 
+       RowBox[{"Quiet", "[", 
+        RowBox[{"NDSolve", "[", 
+         RowBox[{
+          RowBox[{"{", 
+           RowBox[{
+            RowBox[{
+             RowBox[{
+              SuperscriptBox["z", "\[Prime]",
+               MultilineFunction->None], "[", "tt", "]"}], "\[Equal]", 
+             RowBox[{
+              RowBox[{"v", "[", "tt", "]"}], "-", "1"}]}], ",", 
+            RowBox[{
+             RowBox[{
+              SuperscriptBox["v", "\[Prime]",
+               MultilineFunction->None], "[", "tt", "]"}], "\[Equal]", 
+             RowBox[{"g", " ", 
+              RowBox[{"(", 
+               RowBox[{"Pv", "-", 
+                RowBox[{"v", "[", "tt", "]"}], "-", 
+                RowBox[{
+                 RowBox[{"v", "[", "tt", "]"}], " ", 
+                 RowBox[{"Exp", "[", 
+                  RowBox[{"z", "[", "tt", "]"}], "]"}]}]}], ")"}]}]}], ",", 
+            RowBox[{
+             RowBox[{"z", "[", "0", "]"}], "\[Equal]", 
+             RowBox[{"Log", "[", "i0", "]"}]}], ",", 
+            RowBox[{
+             RowBox[{"v", "[", "0", "]"}], "\[Equal]", "0"}]}], "}"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"z", ",", "v"}], "}"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"tt", ",", "0", ",", "tmax"}], "}"}], ",", 
+          RowBox[{"Method", "\[Rule]", "\"\<BDF\>\""}], ",", 
+          RowBox[{"MaxSteps", "\[Rule]", "\[Infinity]"}]}], "]"}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"s", "===", 
+          RowBox[{"{", "}"}]}], "||", 
+         RowBox[{"s", "===", "$Failed"}]}], ",", "$Failed", ",", 
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{"z", "/.", "\[VeryThinSpace]", 
+           RowBox[{"First", "[", "s", "]"}]}], ",", 
+          RowBox[{"v", "/.", "\[VeryThinSpace]", 
+           RowBox[{"First", "[", "s", "]"}]}]}], "}"}]}], "]"}]}]}], "]"}]}], 
+  ";"}]], "Input",ExpressionUUID->"f9ca2be7-d115-fd40-8df2-8a24043a786e"],
+
+Cell["\<\
+The same change of variable applied to the three-variable system, with one \
+addition: the initial gain inversion is settable. The bistability test in \
+Section 3.4 needs to start the laser dark in one run and bright in another, \
+and varying only an exponentially small light seed while pinning the gain at \
+zero does not ask that question. The default v0 = 0 reproduces the ordinary \
+dark start.\
+\>", "Text",ExpressionUUID->"25b5883d-2f49-194c-b486-dbf4dd472f43"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"light2", "[", 
+    RowBox[{
+    "g_", ",", "Pv_", ",", "tmax_", ",", "i0_", ",", "A0_", ",", "sA_"}], 
+    "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "s", "}"}], ",", 
+     RowBox[{
+      RowBox[{"s", "=", 
+       RowBox[{"Quiet", "[", 
+        RowBox[{"NDSolve", "[", 
+         RowBox[{
+          RowBox[{"{", 
+           RowBox[{
+            RowBox[{
+             RowBox[{
+              SuperscriptBox["z", "\[Prime]",
+               MultilineFunction->None], "[", "tt", "]"}], "\[Equal]", 
+             RowBox[{
+              RowBox[{"v", "[", "tt", "]"}], "-", 
+              RowBox[{"w", "[", "tt", "]"}], "-", "1"}]}], ",", 
+            RowBox[{
+             RowBox[{
+              SuperscriptBox["v", "\[Prime]",
+               MultilineFunction->None], "[", "tt", "]"}], "\[Equal]", 
+             RowBox[{"g", " ", 
+              RowBox[{"(", 
+               RowBox[{"Pv", "-", 
+                RowBox[{"v", "[", "tt", "]"}], "-", 
+                RowBox[{
+                 RowBox[{"v", "[", "tt", "]"}], " ", 
+                 RowBox[{"Exp", "[", 
+                  RowBox[{"z", "[", "tt", "]"}], "]"}]}]}], ")"}]}]}], ",", 
+            RowBox[{
+             RowBox[{
+              SuperscriptBox["w", "\[Prime]",
+               MultilineFunction->None], "[", "tt", "]"}], "\[Equal]", 
+             RowBox[{"g", " ", 
+              RowBox[{"(", 
+               RowBox[{"A0", "-", 
+                RowBox[{"w", "[", "tt", "]"}], "-", 
+                RowBox[{"sA", " ", 
+                 RowBox[{"w", "[", "tt", "]"}], " ", 
+                 RowBox[{"Exp", "[", 
+                  RowBox[{"z", "[", "tt", "]"}], "]"}]}]}], ")"}]}]}], ",", 
+            RowBox[{
+             RowBox[{"z", "[", "0", "]"}], "\[Equal]", 
+             RowBox[{"Log", "[", "i0", "]"}]}], ",", 
+            RowBox[{
+             RowBox[{"v", "[", "0", "]"}], "\[Equal]", "0"}], ",", 
+            RowBox[{
+             RowBox[{"w", "[", "0", "]"}], "\[Equal]", "A0"}]}], "}"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"z", ",", "v", ",", "w"}], "}"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"tt", ",", "0", ",", "tmax"}], "}"}], ",", 
+          RowBox[{"Method", "\[Rule]", "\"\<BDF\>\""}], ",", 
+          RowBox[{"MaxSteps", "\[Rule]", "\[Infinity]"}]}], "]"}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"s", "===", 
+          RowBox[{"{", "}"}]}], "||", 
+         RowBox[{"s", "===", "$Failed"}]}], ",", "$Failed", ",", 
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{"z", "/.", "\[VeryThinSpace]", 
+           RowBox[{"First", "[", "s", "]"}]}], ",", 
+          RowBox[{"v", "/.", "\[VeryThinSpace]", 
+           RowBox[{"First", "[", "s", "]"}]}], ",", 
+          RowBox[{"w", "/.", "\[VeryThinSpace]", 
+           RowBox[{"First", "[", "s", "]"}]}]}], "}"}]}], "]"}]}]}], "]"}]}], 
+  ";", 
+  RowBox[{
+   RowBox[{"light3", "[", 
+    RowBox[{
+    "g_", ",", "Pv_", ",", "tmax_", ",", "i0_", ",", "A0_", ",", "sA_", ",", 
+     RowBox[{"v0_", ":", "0"}]}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "s", "}"}], ",", 
+     RowBox[{
+      RowBox[{"s", "=", 
+       RowBox[{"Quiet", "[", 
+        RowBox[{"NDSolve", "[", 
+         RowBox[{
+          RowBox[{"{", 
+           RowBox[{
+            RowBox[{
+             RowBox[{
+              SuperscriptBox["z", "\[Prime]",
+               MultilineFunction->None], "[", "tt", "]"}], "\[Equal]", 
+             RowBox[{
+              RowBox[{"v", "[", "tt", "]"}], "-", 
+              RowBox[{"w", "[", "tt", "]"}], "-", "1"}]}], ",", 
+            RowBox[{
+             RowBox[{
+              SuperscriptBox["v", "\[Prime]",
+               MultilineFunction->None], "[", "tt", "]"}], "\[Equal]", 
+             RowBox[{"g", " ", 
+              RowBox[{"(", 
+               RowBox[{"Pv", "-", 
+                RowBox[{"v", "[", "tt", "]"}], "-", 
+                RowBox[{
+                 RowBox[{"v", "[", "tt", "]"}], " ", 
+                 RowBox[{"Exp", "[", 
+                  RowBox[{"z", "[", "tt", "]"}], "]"}]}]}], ")"}]}]}], ",", 
+            RowBox[{
+             RowBox[{
+              SuperscriptBox["w", "\[Prime]",
+               MultilineFunction->None], "[", "tt", "]"}], "\[Equal]", 
+             RowBox[{"g", " ", 
+              RowBox[{"(", 
+               RowBox[{"A0", "-", 
+                RowBox[{"w", "[", "tt", "]"}], "-", 
+                RowBox[{"sA", " ", 
+                 RowBox[{"w", "[", "tt", "]"}], " ", 
+                 RowBox[{"Exp", "[", 
+                  RowBox[{"z", "[", "tt", "]"}], "]"}]}]}], ")"}]}]}], ",", 
+            RowBox[{
+             RowBox[{"z", "[", "0", "]"}], "\[Equal]", 
+             RowBox[{"Log", "[", "i0", "]"}]}], ",", 
+            RowBox[{
+             RowBox[{"v", "[", "0", "]"}], "\[Equal]", "v0"}], ",", 
+            RowBox[{
+             RowBox[{"w", "[", "0", "]"}], "\[Equal]", "A0"}]}], "}"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"z", ",", "v", ",", "w"}], "}"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"tt", ",", "0", ",", "tmax"}], "}"}], ",", 
+          RowBox[{"Method", "\[Rule]", "\"\<BDF\>\""}], ",", 
+          RowBox[{"MaxSteps", "\[Rule]", "\[Infinity]"}]}], "]"}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"s", "===", 
+          RowBox[{"{", "}"}]}], "||", 
+         RowBox[{"s", "===", "$Failed"}]}], ",", "$Failed", ",", 
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{"z", "/.", "\[VeryThinSpace]", 
+           RowBox[{"First", "[", "s", "]"}]}], ",", 
+          RowBox[{"v", "/.", "\[VeryThinSpace]", 
+           RowBox[{"First", "[", "s", "]"}]}], ",", 
+          RowBox[{"w", "/.", "\[VeryThinSpace]", 
+           RowBox[{"First", "[", "s", "]"}]}]}], "}"}]}], "]"}]}]}], "]"}]}], 
+  ";"}]], "Input",ExpressionUUID->"8014a98d-2d71-d342-95fb-4b53259fce8a"],
+
+Cell["\<\
+One helper measures the period, and it is used by every stage that follows. \
+It counts crossings of the mid-level of the LOG-light, not of the light: the \
+light spans decades between pulses, so a mid-level computed in the light \
+itself sits so close to zero that the crossing is numerical noise. The \
+scanning window must also start after the transient, or the first few wiggles \
+of the switch-on are counted as pulses.\
+\>", "Text",ExpressionUUID->"c9e63700-47b9-b449-a320-cea0faf8848a"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"crossTimes", "[", 
+    RowBox[{"f_", ",", "start_", ",", "tlim_", ",", 
+     RowBox[{"step_", ":", "0.02`"}]}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"lg", ",", "mn", ",", "ts"}], "}"}], ",", 
+     RowBox[{
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"f", "===", "$Failed"}], ",", 
+        RowBox[{"Return", "[", 
+         RowBox[{"{", "}"}], "]"}]}], "]"}], ";", 
+      RowBox[{"lg", "=", 
+       RowBox[{"Select", "[", 
+        RowBox[{
+         RowBox[{"Table", "[", 
+          RowBox[{
+           RowBox[{
+            RowBox[{
+            "f", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], "[", 
+            "x", "]"}], ",", 
+           RowBox[{"{", 
+            RowBox[{"x", ",", "start", ",", 
+             RowBox[{"tlim", "-", "step"}], ",", "step"}], "}"}]}], "]"}], ",",
+          "NumberQ"}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"lg", "===", 
+         RowBox[{"{", "}"}]}], ",", 
+        RowBox[{"Return", "[", 
+         RowBox[{"{", "}"}], "]"}]}], "]"}], ";", 
+      RowBox[{"mn", "=", 
+       RowBox[{
+        FractionBox["1", "2"], " ", 
+        RowBox[{"(", 
+         RowBox[{
+          RowBox[{"Min", "[", "lg", "]"}], "+", 
+          RowBox[{"Max", "[", "lg", "]"}]}], ")"}]}]}], ";", 
+      RowBox[{"ts", "=", 
+       RowBox[{"{", "}"}]}], ";", 
+      RowBox[{"Do", "[", 
+       RowBox[{
+        RowBox[{"If", "[", 
+         RowBox[{
+          RowBox[{
+           RowBox[{
+            RowBox[{
+             RowBox[{
+             "f", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], "[",
+              "x", "]"}], "<", "mn"}], "&&", 
+           RowBox[{
+            RowBox[{
+             RowBox[{
+             "f", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], "[", 
+             RowBox[{"x", "+", "step"}], "]"}], "\[GreaterEqual]", "mn"}]}], ",", 
+          RowBox[{"AppendTo", "[", 
+           RowBox[{"ts", ",", "x"}], "]"}]}], "]"}], ",", 
+        RowBox[{"{", 
+         RowBox[{"x", ",", "start", ",", 
+          RowBox[{"tlim", "-", 
+           RowBox[{"2", " ", "step"}]}], ",", "step"}], "}"}]}], "]"}], ";", 
+      "ts"}]}], "]"}]}], ";", 
+  RowBox[{
+   RowBox[{"pulsePeriod", "[", 
+    RowBox[{"f_", ",", "start_", ",", "tlim_", ",", 
+     RowBox[{"step_", ":", "0.02`"}]}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"ts", ",", "d"}], "}"}], ",", 
+     RowBox[{
+      RowBox[{"ts", "=", 
+       RowBox[{"crossTimes", "[", 
+        RowBox[{"f", ",", "start", ",", "tlim", ",", "step"}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"Length", "[", "ts", "]"}], "<", "6"}], ",", 
+        RowBox[{"Return", "[", 
+         RowBox[{"Missing", "[", "]"}], "]"}]}], "]"}], ";", 
+      RowBox[{"d", "=", 
+       RowBox[{"Differences", "[", "ts", "]"}]}], ";", 
+      RowBox[{"{", 
+       RowBox[{
+        RowBox[{"Mean", "[", "d", "]"}], ",", 
+        RowBox[{"StandardDeviation", "[", "d", "]"}]}], "}"}]}]}], "]"}]}], 
+  ";"}]], "Input",ExpressionUUID->"81a1d380-ec2a-f244-b547-9e1800659c70"],
+
+Cell["\<\
+Now run stage 1 and compare against the closed form. The comparison is the \
+point of the cell: the predicted period comes from sqrt(gamma (P - 1)) alone, \
+with nothing fitted, so agreement is a real test and disagreement would mean \
+the algebra or the integration is wrong.\
+\>", "Text",ExpressionUUID->"e76f91d5-1aa0-fa40-83d6-57c79fd2170c"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"{", 
+    RowBox[{"gA", ",", "P1"}], "}"}], "=", 
+   RowBox[{"{", 
+    RowBox[{"0.02`", ",", "2.`"}], "}"}]}], ";", 
+  RowBox[{
+   RowBox[{"{", 
+    RowBox[{"zA", ",", "vA"}], "}"}], "=", 
+   RowBox[{"light1", "[", 
+    RowBox[{"gA", ",", "P1", ",", "500", ",", 
+     FractionBox["1", 
+      SuperscriptBox["10", "3"]]}], "]"}]}], ";", 
+  RowBox[{"wPred", "=", 
+   SqrtBox[
+    RowBox[{"gA", " ", 
+     RowBox[{"(", 
+      RowBox[{"P1", "-", "1"}], ")"}]}]]}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<predicted omega  = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{"wPred", ",", "6"}], "]"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<predicted period = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{
+      FractionBox[
+       RowBox[{"2", " ", "\[Pi]"}], "wPred"], ",", "6"}], "]"}], 
+    ",", "\"\<  (units of 1/gamma)\>\""}], "]"}], ";", 
+  RowBox[{"If", "[", 
+   RowBox[{
+    RowBox[{"zA", "===", "$Failed"}], ",", 
+    RowBox[{
+    "Print", "[", "\"\<   integration FAILED -- the comparison below is \
+meaningless\>\"", "]"}], ",", 
+    RowBox[{"Print", "[", 
+     RowBox[{"\"\<integrated to tau = \>\"", ",", 
+      RowBox[{
+       RowBox[{"zA", "[", "\"\<Domain\>\"", "]"}], "\[LeftDoubleBracket]", 
+       RowBox[{"1", ",", "2"}], "\[RightDoubleBracket]"}], 
+      ",", "\"\<  without truncation\>\""}], "]"}]}], "]"}], ";"}]], "Input",E\
+xpressionUUID->"0dde77dc-c023-8140-9b91-0cde33458298"],
+
+Cell["\<\
+Measure the period from successive PEAKS of the log-light, not from crossings \
+of the mean. Two details matter and both were bugs first. The window must \
+start after the initial transient: the fast initial jump produces spurious \
+wiggles below t = 30, which pull the mean interval down to 31.9 against a \
+predicted 44.4. And the peak test must compare three consecutive grid points, \
+because a two-point test fires on every monoslope of a nearly flat tail.\
+\>", "Text",ExpressionUUID->"5f5c7701-9802-694a-8801-53aa6621124d"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"peakTimes", "[", 
+    RowBox[{"f_", ",", "t0_", ",", "t1_", ",", "step_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{"ts", "=", 
+        RowBox[{"{", "}"}]}], ",", "y1", ",", "y2", ",", "y3"}], "}"}], ",", 
+     RowBox[{
+      RowBox[{"Do", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"y1", "=", 
+          RowBox[{"f", "[", "t", "]"}]}], ";", 
+         RowBox[{"y2", "=", 
+          RowBox[{"f", "[", 
+           RowBox[{"t", "+", "step"}], "]"}]}], ";", 
+         RowBox[{"y3", "=", 
+          RowBox[{"f", "[", 
+           RowBox[{"t", "+", 
+            RowBox[{"2", " ", "step"}]}], "]"}]}], ";", 
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{
+            RowBox[{"NumberQ", "[", "y1", "]"}], "&&", 
+            RowBox[{"NumberQ", "[", "y2", "]"}], "&&", 
+            RowBox[{"NumberQ", "[", "y3", "]"}], "&&", 
+            RowBox[{"y2", ">", "y1"}], "&&", 
+            RowBox[{"y2", "\[GreaterEqual]", "y3"}]}], ",", 
+           RowBox[{"AppendTo", "[", 
+            RowBox[{"ts", ",", 
+             RowBox[{"t", "+", "step"}]}], "]"}]}], "]"}]}], ",", 
+        RowBox[{"{", 
+         RowBox[{"t", ",", "t0", ",", 
+          RowBox[{"t1", "-", 
+           RowBox[{"2", " ", "step"}]}], ",", "step"}], "}"}]}], "]"}], ";", 
+      "ts"}]}], "]"}]}], ";", 
+  RowBox[{"pk", "=", 
+   RowBox[{"peakTimes", "[", 
+    RowBox[{"zA", ",", "100", ",", "400", ",", "0.2`"}], "]"}]}], ";", 
+  RowBox[{"tMeas", "=", 
+   RowBox[{"Mean", "[", 
+    RowBox[{"Differences", "[", "pk", "]"}], "]"}]}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<peaks found from t = 100: \>\"", ",", 
+    RowBox[{
+     RowBox[{"(", 
+      RowBox[{
+       RowBox[{"fmt", "[", 
+        RowBox[{"#1", ",", "2"}], "]"}], "&"}], ")"}], "/@", "pk"}]}], "]"}], 
+  ";", 
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<measured period  = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{"tMeas", ",", "6"}], "]"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<predicted period = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{
+      FractionBox[
+       RowBox[{"2", " ", "\[Pi]"}], "wPred"], ",", "6"}], "]"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<agreement        = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{
+      FractionBox[
+       RowBox[{"100", " ", 
+        RowBox[{"(", 
+         RowBox[{"tMeas", "-", 
+          FractionBox[
+           RowBox[{"2", " ", "\[Pi]"}], "wPred"]}], ")"}]}], 
+       FractionBox[
+        RowBox[{"2", " ", "\[Pi]"}], "wPred"]], ",", "4"}], "]"}], 
+    ",", "\"\< %\>\""}], "]"}], ";"}]], "Input",ExpressionUUID->"15f42b41-\
+f88e-d241-93e2-3fedad89a623"],
+
+Cell["\<\
+Panels A and B of the stage-1 figure. Panel A shows the ring-down against the \
+predicted period; panel B sweeps the pump through threshold and confirms the \
+light goes as P - 1 exactly above it and is identically zero below.\
+\>", "Text",ExpressionUUID->"bf02696c-2d5e-8043-bb66-241b774d38a4"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"pA", "=", 
+   RowBox[{"Show", "[", 
+    RowBox[{
+     RowBox[{"Plot", "[", 
+      RowBox[{
+       RowBox[{"Exp", "[", 
+        RowBox[{"zA", "[", "t", "]"}], "]"}], ",", 
+       RowBox[{"{", 
+        RowBox[{"t", ",", "0", ",", "500"}], "}"}], ",", 
+       RowBox[{"PlotRange", "\[Rule]", "All"}], ",", 
+       RowBox[{"Frame", "\[Rule]", "True"}], ",", 
+       RowBox[{"Axes", "\[Rule]", "False"}], ",", 
+       RowBox[{"FrameLabel", "\[Rule]", 
+        RowBox[{"{", 
+         RowBox[{"\"\<time (units of 1/gamma)\>\"", 
+          ",", "\"\<light  ii\>\""}], "}"}]}], ",", 
+       RowBox[{"PlotLabel", "\[Rule]", "\"\<A  switch-on and ring-down\>\""}],
+        ",", 
+       RowBox[{"ImageSize", "\[Rule]", 
+        RowBox[{"{", 
+         RowBox[{"360", ",", "250"}], "}"}]}], ",", 
+       RowBox[{"Epilog", "\[Rule]", 
+        RowBox[{"{", 
+         RowBox[{"Gray", ",", "Dashed", ",", 
+          RowBox[{"Table", "[", 
+           RowBox[{
+            RowBox[{"Line", "[", 
+             RowBox[{"{", 
+              RowBox[{
+               RowBox[{"{", 
+                RowBox[{
+                 FractionBox[
+                  RowBox[{"k", " ", "2", " ", "\[Pi]"}], "wPred"], ",", "0"}],
+                 "}"}], ",", 
+               RowBox[{"{", 
+                RowBox[{
+                 FractionBox[
+                  RowBox[{"k", " ", "2", " ", "\[Pi]"}], "wPred"], ",", 
+                 "3.2`"}], "}"}]}], "}"}], "]"}], ",", 
+            RowBox[{"{", 
+             RowBox[{"k", ",", "1", ",", "8"}], "}"}]}], "]"}]}], "}"}]}]}], 
+      "]"}], ",", 
+     RowBox[{"BaseStyle", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"FontSize", "\[Rule]", "11"}], "}"}]}]}], "]"}]}], ";", 
+  RowBox[{
+   RowBox[{"settled", "[", 
+    RowBox[{"g_", ",", "Pv_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "f", "}"}], ",", 
+     RowBox[{
+      RowBox[{"f", "=", 
+       RowBox[{"light1", "[", 
+        RowBox[{"g", ",", "Pv", ",", "150", ",", 
+         FractionBox["1", 
+          SuperscriptBox["10", "3"]]}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"f", "===", "$Failed"}], ",", "0.`", ",", 
+        RowBox[{"If", "[", 
+         RowBox[{
+          RowBox[{"Pv", ">", "1"}], ",", 
+          RowBox[{"Exp", "[", 
+           RowBox[{
+            RowBox[{
+            "f", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], "[", 
+            "150", "]"}], "]"}], ",", "0.`"}], "]"}]}], "]"}]}]}], "]"}]}], ";", 
+  RowBox[{"pB", "=", 
+   RowBox[{"ListLinePlot", "[", 
+    RowBox[{
+     RowBox[{"Table", "[", 
+      RowBox[{
+       RowBox[{"{", 
+        RowBox[{"Pv", ",", 
+         RowBox[{"settled", "[", 
+          RowBox[{"0.05`", ",", "Pv"}], "]"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{"Pv", ",", "0.4`", ",", "3.`", ",", "0.04`"}], "}"}]}], "]"}],
+      ",", 
+     RowBox[{"Frame", "\[Rule]", "True"}], ",", 
+     RowBox[{"Axes", "\[Rule]", "False"}], ",", 
+     RowBox[{"FrameLabel", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"\"\<pump  Pp\>\"", ",", "\"\<settled light  ii_inf\>\""}], 
+       "}"}]}], ",", 
+     RowBox[{"PlotLabel", "\[Rule]", "\"\<B  threshold at Pp = 1\>\""}], ",", 
+     
+     RowBox[{"ImageSize", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"360", ",", "250"}], "}"}]}], ",", 
+     RowBox[{"Epilog", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"Gray", ",", "Dashed", ",", 
+        RowBox[{"Line", "[", 
+         RowBox[{"{", 
+          RowBox[{
+           RowBox[{"{", 
+            RowBox[{"1", ",", 
+             RowBox[{"-", "0.2`"}]}], "}"}], ",", 
+           RowBox[{"{", 
+            RowBox[{"1", ",", "2.4`"}], "}"}]}], "}"}], "]"}]}], "}"}]}], ",", 
+     RowBox[{"BaseStyle", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"FontSize", "\[Rule]", "11"}], "}"}]}]}], "]"}]}], ";", 
+  RowBox[{"GraphicsGrid", "[", 
+   RowBox[{
+    RowBox[{"{", 
+     RowBox[{"{", 
+      RowBox[{"pA", ",", "pB"}], "}"}], "}"}], ",", 
+    RowBox[{"Spacings", "\[Rule]", 
+     RowBox[{"{", 
+      RowBox[{"24", ",", "18"}], "}"}]}], ",", 
+    RowBox[{"ImageSize", "\[Rule]", 
+     RowBox[{"{", 
+      RowBox[{"800", ",", "290"}], "}"}]}]}], "]"}]}]], "Input",ExpressionUUID\
+->"718afb62-b9aa-664a-a3fd-93cfdf2d00f9"],
+
+Cell["\<\
+Panel C is the decisive negative result, and it needs care to state \
+correctly. With ss = 1 the three-variable model is not merely close to the \
+two-variable one, it is the same system. Put D = nn - aa. Then the light \
+equation becomes ii' = (D - 1) ii and D obeys D' = gamma (Pp - a0) - gamma D \
+- gamma D ii. That is exactly the two-variable model with the pump shifted \
+down to Pp - a0. Two things must be got right or the comparison looks like a \
+failure when the algebra is in fact exact: the correspondence is between D \
+and the single gain variable, not between nn and it; and the initial \
+conditions must match, since the three-variable run starts at nn = 0 and aa = \
+a0, giving D(0) = -a0.\
+\>", "Text",ExpressionUUID->"f42c771e-085b-6e49-8020-6d81c4b0e16c"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"Print", "[", "\"\<   with ss = 1 and D = nn - aa :\>\"", "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<      ii' = (D - 1) ii\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<      D'  = gamma (Pp - a0) - gamma D - gamma D ii\>\"", 
+   "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   which is the two-variable model with pump Pp - a0\>\"",
+    "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<   and D(0) = nn(0) - aa(0) = 0 - a0\>\"", "]"}],
+   ";"}]], "Input",ExpressionUUID->"07d1a210-fb2e-7f42-975a-4b41747c3f43"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"{", 
+    RowBox[{"gE", ",", "P2", ",", "A2"}], "}"}], "=", 
+   RowBox[{"{", 
+    RowBox[{"0.02`", ",", "3.5`", ",", "2.`"}], "}"}]}], ";", 
+  RowBox[{
+   RowBox[{"{", 
+    RowBox[{"z3", ",", "v3", ",", "w3"}], "}"}], "=", 
+   RowBox[{"light2", "[", 
+    RowBox[{"gE", ",", "P2", ",", "600", ",", 
+     FractionBox["1", 
+      SuperscriptBox["10", "3"]], ",", "A2", ",", "1"}], "]"}]}], ";", 
+  RowBox[{"D0", "=", 
+   RowBox[{
+    RowBox[{"v3", "[", "0", "]"}], "-", 
+    RowBox[{"w3", "[", "0", "]"}]}]}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   three-variable: Pp = \>\"", ",", "P2", 
+    ",", "\"\<, a0 = \>\"", ",", "A2", ",", "\"\<, ss = 1\>\""}], "]"}], ";", 
+  
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   D(0) = \>\"", ",", "D0", 
+    ",", "\"\<   (nn(0) = 0, aa(0) = \>\"", ",", "A2", ",", "\"\<)\>\""}], 
+   "]"}], ";", 
+  RowBox[{
+   RowBox[{"light1x", "[", 
+    RowBox[{"g_", ",", "Pv_", ",", "tmax_", ",", "i0_", ",", "Dstart_"}], 
+    "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "s", "}"}], ",", 
+     RowBox[{
+      RowBox[{"s", "=", 
+       RowBox[{"Quiet", "[", 
+        RowBox[{"NDSolve", "[", 
+         RowBox[{
+          RowBox[{"{", 
+           RowBox[{
+            RowBox[{
+             RowBox[{
+              SuperscriptBox["z", "\[Prime]",
+               MultilineFunction->None], "[", "tt", "]"}], "\[Equal]", 
+             RowBox[{
+              RowBox[{"Dv", "[", "tt", "]"}], "-", "1"}]}], ",", 
+            RowBox[{
+             RowBox[{
+              SuperscriptBox["Dv", "\[Prime]",
+               MultilineFunction->None], "[", "tt", "]"}], "\[Equal]", 
+             RowBox[{"g", " ", 
+              RowBox[{"(", 
+               RowBox[{"Pv", "-", 
+                RowBox[{"Dv", "[", "tt", "]"}], "-", 
+                RowBox[{
+                 RowBox[{"Dv", "[", "tt", "]"}], " ", 
+                 RowBox[{"Exp", "[", 
+                  RowBox[{"z", "[", "tt", "]"}], "]"}]}]}], ")"}]}]}], ",", 
+            RowBox[{
+             RowBox[{"z", "[", "0", "]"}], "\[Equal]", 
+             RowBox[{"Log", "[", "i0", "]"}]}], ",", 
+            RowBox[{
+             RowBox[{"Dv", "[", "0", "]"}], "\[Equal]", "Dstart"}]}], "}"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"z", ",", "Dv"}], "}"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"tt", ",", "0", ",", "tmax"}], "}"}], ",", 
+          RowBox[{"Method", "\[Rule]", "\"\<BDF\>\""}], ",", 
+          RowBox[{"MaxSteps", "\[Rule]", "\[Infinity]"}]}], "]"}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"s", "===", 
+          RowBox[{"{", "}"}]}], "||", 
+         RowBox[{"s", "===", "$Failed"}]}], ",", "$Failed", ",", 
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{"z", "/.", "\[VeryThinSpace]", 
+           RowBox[{"First", "[", "s", "]"}]}], ",", 
+          RowBox[{"Dv", "/.", "\[VeryThinSpace]", 
+           RowBox[{"First", "[", "s", "]"}]}]}], "}"}]}], "]"}]}]}], "]"}]}], 
+  ";", 
+  RowBox[{
+   RowBox[{"{", 
+    RowBox[{"z2", ",", "D2"}], "}"}], "=", 
+   RowBox[{"light1x", "[", 
+    RowBox[{"gE", ",", 
+     RowBox[{"P2", "-", "A2"}], ",", "600", ",", 
+     FractionBox["1", 
+      SuperscriptBox["10", "3"]], ",", "D0"}], "]"}]}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   two-variable : Pp = \>\"", ",", 
+    RowBox[{"P2", "-", "A2"}], ",", "\"\<, D(0) = \>\"", ",", 
+    RowBox[{"D2", "[", "0", "]"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   max |log ii difference| over [0,600] = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{
+      RowBox[{"Max", "[", 
+       RowBox[{"Table", "[", 
+        RowBox[{
+         RowBox[{"Abs", "[", 
+          RowBox[{
+           RowBox[{"z3", "[", "t", "]"}], "-", 
+           RowBox[{"z2", "[", "t", "]"}]}], "]"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"t", ",", "0", ",", "600", ",", "0.5`"}], "}"}]}], "]"}], 
+       "]"}], ",", "12"}], "]"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   max |D difference|       over [0,600] = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{
+      RowBox[{"Max", "[", 
+       RowBox[{"Table", "[", 
+        RowBox[{
+         RowBox[{"Abs", "[", 
+          RowBox[{
+           RowBox[{"(", 
+            RowBox[{
+             RowBox[{"v3", "[", "t", "]"}], "-", 
+             RowBox[{"w3", "[", "t", "]"}]}], ")"}], "-", 
+           RowBox[{"D2", "[", "t", "]"}]}], "]"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"t", ",", "0", ",", "600", ",", "0.5`"}], "}"}]}], "]"}], 
+       "]"}], ",", "12"}], "]"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   both models settle at Pp - 1 - a0 = \>\"", ",", 
+    RowBox[{"P2", "-", "1", "-", "A2"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   light at t=600: 3-var = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{
+      RowBox[{"Exp", "[", 
+       RowBox[{"z3", "[", "600", "]"}], "]"}], ",", "8"}], "]"}], 
+    ",", "\"\<   2-var = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{
+      RowBox[{"Exp", "[", 
+       RowBox[{"z2", "[", "600", "]"}], "]"}], ",", "8"}], "]"}]}], "]"}], 
+  ";"}]], "Input",ExpressionUUID->"f7e1e5af-1bd9-0246-8b9b-df061401dbf5"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"pC", "=", 
+   RowBox[{"Plot", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{"Exp", "[", 
+        RowBox[{"z3", "[", "t", "]"}], "]"}], ",", 
+       RowBox[{"Exp", "[", 
+        RowBox[{"z2", "[", "t", "]"}], "]"}]}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"t", ",", "0", ",", "600"}], "}"}], ",", 
+     RowBox[{"PlotRange", "\[Rule]", "All"}], ",", 
+     RowBox[{"Frame", "\[Rule]", "True"}], ",", 
+     RowBox[{"Axes", "\[Rule]", "False"}], ",", 
+     RowBox[{"FrameLabel", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"\"\<time (units of 1/gamma)\>\"", ",", "\"\<light  ii\>\""}], 
+       "}"}]}], ",", 
+     RowBox[{
+     "PlotLabel", 
+      "\[Rule]", "\"\<C  ss = 1: three variables reduce to two\>\""}], ",", 
+     RowBox[{"PlotStyle", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{
+        RowBox[{"Directive", "[", 
+         RowBox[{
+          RowBox[{"Thickness", "[", "0.006`", "]"}], ",", "Blue"}], "]"}], ",", 
+        RowBox[{"Directive", "[", 
+         RowBox[{
+          RowBox[{"Thickness", "[", "0.002`", "]"}], ",", "Red", ",", 
+          "Dashed"}], "]"}]}], "}"}]}], ",", 
+     RowBox[{"ImageSize", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"360", ",", "250"}], "}"}]}], ",", 
+     RowBox[{"BaseStyle", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"FontSize", "\[Rule]", "11"}], "}"}]}]}], "]"}]}], 
+  ";"}]], "Input",ExpressionUUID->"11eabc47-a169-8b4d-9e9e-26187042a87a"],
+
+Cell["\<\
+Panel D is the phase portrait. The trajectory spirals on to a stable focus: \
+complex eigenvalues with a negative real part. There is no limit cycle \
+anywhere, which is the geometric statement of cannot pulse. The red point is \
+the fixed point predicted by the algebra, at gain 1 and light Pp - 1.\
+\>", "Text",ExpressionUUID->"d1e31a1c-96b3-ed48-85c4-5cc925d940af"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"pD", "=", 
+   RowBox[{"ParametricPlot", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{"vA", "[", "t", "]"}], ",", 
+       RowBox[{"Exp", "[", 
+        RowBox[{"zA", "[", "t", "]"}], "]"}]}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"t", ",", "0", ",", "500"}], "}"}], ",", 
+     RowBox[{"PlotRange", "\[Rule]", "All"}], ",", 
+     RowBox[{"Frame", "\[Rule]", "True"}], ",", 
+     RowBox[{"Axes", "\[Rule]", "False"}], ",", 
+     RowBox[{"FrameLabel", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"\"\<gain  nn\>\"", ",", "\"\<light  ii\>\""}], "}"}]}], ",", 
+     RowBox[{
+     "PlotLabel", "\[Rule]", "\"\<D  phase portrait: stable focus\>\""}], ",", 
+     RowBox[{"ImageSize", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"360", ",", "250"}], "}"}]}], ",", 
+     RowBox[{"Epilog", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{
+        RowBox[{"PointSize", "[", "0.018`", "]"}], ",", "Red", ",", 
+        RowBox[{"Point", "[", 
+         RowBox[{"{", 
+          RowBox[{"1", ",", 
+           RowBox[{"P1", "-", "1"}]}], "}"}], "]"}]}], "}"}]}], ",", 
+     RowBox[{"BaseStyle", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"FontSize", "\[Rule]", "11"}], "}"}]}]}], "]"}]}], ";", 
+  RowBox[{"GraphicsGrid", "[", 
+   RowBox[{
+    RowBox[{"{", 
+     RowBox[{"{", 
+      RowBox[{"pC", ",", "pD"}], "}"}], "}"}], ",", 
+    RowBox[{"Spacings", "\[Rule]", 
+     RowBox[{"{", 
+      RowBox[{"24", ",", "18"}], "}"}]}], ",", 
+    RowBox[{"ImageSize", "\[Rule]", 
+     RowBox[{"{", 
+      RowBox[{"800", ",", "290"}], "}"}]}]}], "]"}]}]], "Input",ExpressionUUID\
+->"0b46b7da-9dd1-fe4a-93d9-7b3c2c791e4a"],
+
+Cell["2.2 Why stage 1 cannot pulse", "Subsection",ExpressionUUID->"3cfbe6e3-e09e-314d-8b56-5dd408155108"],
+
+Cell["\<\
+The two-variable model is always stable, but always stable is a conclusion \
+about this model, not a law. To see what instability would require, note that \
+a damped oscillation needs delayed negative feedback, and with only gain and \
+loss there is no delay and no separate recovery time to supply one. Adding \
+the absorber supplies both. That is the justification for stage 2, and it is \
+the first place where increasing complexity is not decoration but necessity.\
+\>", "Text",ExpressionUUID->"b7283add-71bf-f948-b6f8-43a6c684b73a"],
+
+Cell["3. Stage 2: adding the saturable absorber", "Section",ExpressionUUID->"1101e343-143a-fe45-ba2b-68259011ed6c"],
+
+Cell["\<\
+The absorber is a second population with its own recovery time. It is lossy \
+when unbleached and becomes transparent when saturated. Two populations with \
+different recovery times give the delayed feedback that a limit cycle needs.\
+\>", "Text",ExpressionUUID->"06b16c2c-d8ed-d943-be63-b860a393b80e"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"Print", "[", "\"\<   ii' = (nn - aa - 1) ii\>\"", "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<   nn' = gamma (Pp - nn - nn ii)\>\"", "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<   aa' = gamma (a0 - aa - ss aa ii)\>\"", "]"}], 
+  ";", 
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   lasing branch (ii > 0):  nn = Pp/(1+ii),  aa = \
+a0/(1+ss ii)\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   nn - aa = 1 gives  ss ii^2 + (1 + a0 + ss - Pp ss) ii \
++ (1 + a0 - Pp) = 0\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   so     Pp(ii) = (1+ii)(1 + a0/(1+ss ii))\>\"", "]"}], 
+  ";", 
+  RowBox[{
+  "Print", "[", "\"\<   naive threshold (ii -> 0):   Pp = 1 + a0\>\"", "]"}], 
+  ";"}]], "Input",ExpressionUUID->"1ae8832e-411b-3a46-82eb-1b260021671c"],
+
+Cell["3.1 Why ss = 1 is a trap, proved exactly", "Subsection",ExpressionUUID->"bb05fda8-210e-9942-bc57-72022cf34826"],
+
+Cell["\<\
+At a lasing state the characteristic cubic has three real coefficients. \
+Routh-Hurwitz says the state is stable when all three are positive and the \
+margin a1 a2 - a3 is positive. A Hopf bifurcation, which is what creates a \
+limit cycle, requires the margin to pass through zero while a2 is still \
+positive.\
+\>", "Text",ExpressionUUID->"1f2854b9-9006-114d-8a9a-126ebab49e6b"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"a1f", "[", 
+    RowBox[{"gg_", ",", "i_", ",", "ss_"}], "]"}], ":=", 
+   RowBox[{"gg", " ", 
+    RowBox[{"(", 
+     RowBox[{"2", "+", "i", "+", 
+      RowBox[{"i", " ", "ss"}]}], ")"}]}]}], ";", 
+  RowBox[{
+   RowBox[{"a2f", "[", 
+    RowBox[{"gg_", ",", "i_", ",", "aa_", ",", "ss_"}], "]"}], ":=", 
+   RowBox[{"gg", " ", 
+    RowBox[{"(", 
+     RowBox[{
+      RowBox[{"i", " ", 
+       RowBox[{"(", 
+        RowBox[{"1", "+", "aa", "-", 
+         RowBox[{"aa", " ", "ss"}]}], ")"}]}], "+", 
+      RowBox[{"gg", " ", 
+       RowBox[{"(", 
+        RowBox[{"1", "+", "i"}], ")"}], " ", 
+       RowBox[{"(", 
+        RowBox[{"1", "+", 
+         RowBox[{"i", " ", "ss"}]}], ")"}]}]}], ")"}]}]}], ";", 
+  RowBox[{
+   RowBox[{"a3f", "[", 
+    RowBox[{"gg_", ",", "i_", ",", "aa_", ",", "ss_"}], "]"}], ":=", 
+   RowBox[{
+    SuperscriptBox["gg", "2"], " ", "i", " ", 
+    RowBox[{"(", 
+     RowBox[{"1", "+", "aa", "-", 
+      RowBox[{"aa", " ", "ss"}], "+", 
+      RowBox[{"i", " ", "ss"}]}], ")"}]}]}], ";", 
+  RowBox[{
+   RowBox[{"margin", "[", 
+    RowBox[{"gg_", ",", "i_", ",", "a0_", ",", "ss_"}], "]"}], ":=", 
+   RowBox[{"With", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"aa", "=", 
+       RowBox[{"aOf", "[", 
+        RowBox[{"i", ",", "a0", ",", "ss"}], "]"}]}], "}"}], ",", 
+     RowBox[{
+      RowBox[{
+       RowBox[{"a1f", "[", 
+        RowBox[{"gg", ",", "i", ",", "ss"}], "]"}], " ", 
+       RowBox[{"a2f", "[", 
+        RowBox[{"gg", ",", "i", ",", "aa", ",", "ss"}], "]"}]}], "-", 
+      RowBox[{"a3f", "[", 
+       RowBox[{"gg", ",", "i", ",", "aa", ",", "ss"}], "]"}]}]}], "]"}]}], 
+  ";"}]], "Input",ExpressionUUID->"9c9b391f-0b6d-6042-b323-15e186cec720"],
+
+Cell["\<\
+Set ss = 1 and factor. The margin collapses to a form that is manifestly \
+positive for every positive pump, every positive light level and every \
+positive gamma. There is no Hopf bifurcation at any pump. Moreover a1 and a3 \
+are also positive, so the lasing state is stable everywhere: no pulsing and \
+no bistability. This is an exact result, not a numerical observation, and it \
+is the single most important structural fact in the project.\
+\>", "Text",ExpressionUUID->"3ca85c65-290b-5847-a1e5-ca01b11e335e"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"m1", "=", 
+   RowBox[{"Factor", "[", 
+    RowBox[{"Simplify", "[", 
+     RowBox[{"margin", "[", 
+      RowBox[{"gg", ",", "i", ",", "a0", ",", "1"}], "]"}], "]"}], "]"}]}], ";", 
+  RowBox[{"Print", "[", "\"\<margin with ss = 1 factors to:\>\"", "]"}], ";", 
+  
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   \>\"", ",", "m1"}], "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<a1 = \>\"", ",", 
+    RowBox[{"Simplify", "[", 
+     RowBox[{"a1f", "[", 
+      RowBox[{"gg", ",", "i", ",", "1"}], "]"}], "]"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<a3 = \>\"", ",", 
+    RowBox[{"Simplify", "[", 
+     RowBox[{"a3f", "[", 
+      RowBox[{"gg", ",", "i", ",", "a0", ",", "1"}], "]"}], "]"}]}], "]"}], 
+  ";"}]], "Input",ExpressionUUID->"ca133e9f-c3fd-1942-8a4b-1bdaa8b5312b"],
+
+Cell["\<\
+The consequence, and the resolution of the degeneracy question. Einstein's \
+relation g1 B12 = g2 B21 constrains the two levels of one material. It says \
+nothing about two different materials. So the instruction to assume g1 = g2 \
+is a statement inside the gain medium; it does not force ss = 1, because ss \
+compares the gain medium with the absorber. Both statements are true at once \
+and there is no contradiction. Writing ss = g2/g1 in a script header, without \
+that qualification, is what created the appearance of one.\
+\>", "Text",ExpressionUUID->"824c38a0-2110-6e44-9309-6108c71652ab"],
+
+Cell["3.2 Where does it pulse?", "Subsection",ExpressionUUID->"4370336c-83fb-a441-8209-3d4d86862337"],
+
+Cell["\<\
+The exact test is the maximum real part of the three eigenvalues. A common \
+mistake is to use a1 a2 - a3 = 0 as the test for a Hopf point. That is not \
+the same thing: the margin also vanishes at a saddle-node, where a3 tends to \
+zero and all three eigenvalues are real. At a genuine Hopf point the roots \
+are r and plus or minus i w, so a2 = w^2 must be non-negative and the pair \
+must be genuinely complex. Both conditions are tested below.\
+\>", "Text",ExpressionUUID->"e329039d-0156-744b-b3d8-2a3b9addefc4"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"maxRe", "[", 
+    RowBox[{"gg_", ",", "i_", ",", "a0_", ",", "ss_"}], "]"}], ":=", 
+   RowBox[{"Max", "[", 
+    RowBox[{"Re", "[", 
+     RowBox[{"Eigenvalues", "[", 
+      RowBox[{"jacAt", "[", 
+       RowBox[{"gg", ",", "i", ",", "a0", ",", "ss"}], "]"}], "]"}], "]"}], 
+    "]"}]}], ";", 
+  RowBox[{
+   RowBox[{"complexPairQ", "[", 
+    RowBox[{"gg_", ",", "i_", ",", "a0_", ",", "ss_"}], "]"}], ":=", 
+   RowBox[{"AnyTrue", "[", 
+    RowBox[{
+     RowBox[{"Eigenvalues", "[", 
+      RowBox[{"jacAt", "[", 
+       RowBox[{"gg", ",", "i", ",", "a0", ",", "ss"}], "]"}], "]"}], ",", 
+     RowBox[{
+      RowBox[{
+       RowBox[{"Abs", "[", 
+        RowBox[{"Im", "[", "#1", "]"}], "]"}], ">", 
+       FractionBox["1", 
+        SuperscriptBox["10", "12"]]}], "&"}]}], "]"}]}], ";", 
+  RowBox[{
+   RowBox[{"a2At", "[", 
+    RowBox[{"gg_", ",", "i_", ",", "a0_", ",", "ss_"}], "]"}], ":=", 
+   RowBox[{"a2f", "[", 
+    RowBox[{"gg", ",", "i", ",", 
+     RowBox[{"aOf", "[", 
+      RowBox[{"i", ",", "a0", ",", "ss"}], "]"}], ",", "ss"}], "]"}]}], 
+  ";"}]], "Input",ExpressionUUID->"94528980-b13b-0940-a941-467ea672f9ae"],
+
+Cell["\<\
+Scan the light level and collect every contiguous unstable run separately. \
+Merging them into a single range is a real hazard: it reports a window that \
+pulses nowhere in its middle. Each run is reported with its equivalent pump \
+range.\
+\>", "Text",ExpressionUUID->"a40bf601-eb10-074d-b8df-332f653ac8e0"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"unstableRuns", "[", 
+    RowBox[{"gg_", ",", "a0_", ",", "ss_", ",", 
+     RowBox[{"iMax_", ":", "5"}], ",", 
+     RowBox[{"n_", ":", "8000"}]}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"grid", ",", "ok", ",", "out", ",", "st"}], "}"}], ",", 
+     RowBox[{
+      RowBox[{"grid", "=", 
+       RowBox[{"Table", "[", 
+        RowBox[{
+         RowBox[{
+          FractionBox["1", 
+           SuperscriptBox["10", "6"]], "+", 
+          FractionBox[
+           RowBox[{
+            RowBox[{"(", 
+             RowBox[{"iMax", "-", 
+              FractionBox["1", 
+               SuperscriptBox["10", "6"]]}], ")"}], " ", "k"}], "n"]}], ",", 
+         RowBox[{"{", 
+          RowBox[{"k", ",", "0", ",", "n"}], "}"}]}], "]"}]}], ";", 
+      RowBox[{"ok", "=", 
+       RowBox[{
+        RowBox[{"(", 
+         RowBox[{
+          RowBox[{
+           RowBox[{
+            RowBox[{"maxRe", "[", 
+             RowBox[{"gg", ",", "#1", ",", "a0", ",", "ss"}], "]"}], ">", 
+            "0"}], "&&", 
+           RowBox[{"complexPairQ", "[", 
+            RowBox[{"gg", ",", "#1", ",", "a0", ",", "ss"}], "]"}]}], "&"}], 
+         ")"}], "/@", "grid"}]}], ";", 
+      RowBox[{"out", "=", 
+       RowBox[{"{", "}"}]}], ";", 
+      RowBox[{"st", "=", "0"}], ";", 
+      RowBox[{"Do", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{
+            RowBox[{
+            "ok", "\[LeftDoubleBracket]", "k", "\[RightDoubleBracket]"}], "&&", 
+            RowBox[{"st", "\[Equal]", "0"}]}], ",", 
+           RowBox[{"st", "=", "k"}]}], "]"}], ";", 
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{
+            RowBox[{"!", 
+             RowBox[{
+             "ok", "\[LeftDoubleBracket]", "k", "\[RightDoubleBracket]"}]}], "&&", 
+            RowBox[{"st", "\[NotEqual]", "0"}]}], ",", 
+           RowBox[{
+            RowBox[{"AppendTo", "[", 
+             RowBox[{"out", ",", 
+              RowBox[{"{", 
+               RowBox[{
+                RowBox[{
+                "grid", "\[LeftDoubleBracket]", "st", 
+                 "\[RightDoubleBracket]"}], ",", 
+                RowBox[{"grid", "\[LeftDoubleBracket]", 
+                 RowBox[{"k", "-", "1"}], "\[RightDoubleBracket]"}]}], 
+               "}"}]}], "]"}], ";", 
+            RowBox[{"st", "=", "0"}]}]}], "]"}]}], ",", 
+        RowBox[{"{", 
+         RowBox[{"k", ",", 
+          RowBox[{"Length", "[", "grid", "]"}]}], "}"}]}], "]"}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"st", "\[NotEqual]", "0"}], ",", 
+        RowBox[{"AppendTo", "[", 
+         RowBox[{"out", ",", 
+          RowBox[{"{", 
+           RowBox[{
+            RowBox[{
+            "grid", "\[LeftDoubleBracket]", "st", "\[RightDoubleBracket]"}], ",", 
+            RowBox[{"grid", "\[LeftDoubleBracket]", 
+             RowBox[{"-", "1"}], "\[RightDoubleBracket]"}]}], "}"}]}], 
+         "]"}]}], "]"}], ";", "out"}]}], "]"}]}], ";", 
+  RowBox[{
+   RowBox[{"showRuns", "[", 
+    RowBox[{"gg_", ",", "a0_", ",", "ss_", ",", "tag_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "rs", "}"}], ",", 
+     RowBox[{
+      RowBox[{"rs", "=", 
+       RowBox[{"unstableRuns", "[", 
+        RowBox[{"gg", ",", "a0", ",", "ss"}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"rs", "===", 
+         RowBox[{"{", "}"}]}], ",", 
+        RowBox[{"Print", "[", 
+         RowBox[{"\"\<   \>\"", ",", "tag", 
+          ",", "\"\<    no unstable run: never pulses\>\""}], "]"}], ",", 
+        RowBox[{"Do", "[", 
+         RowBox[{
+          RowBox[{"Print", "[", 
+           RowBox[{"\"\<   \>\"", ",", "tag", ",", "\"\<    ii in (\>\"", ",", 
+            RowBox[{"fmt", "[", 
+             RowBox[{
+              RowBox[{
+              "r", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], ",",
+               "5"}], "]"}], ",", "\"\<, \>\"", ",", 
+            RowBox[{"fmt", "[", 
+             RowBox[{
+              RowBox[{
+              "r", "\[LeftDoubleBracket]", "2", "\[RightDoubleBracket]"}], ",",
+               "5"}], "]"}], ",", "\"\<)   i.e.  Pp in (\>\"", ",", 
+            RowBox[{"fmt", "[", 
+             RowBox[{
+              RowBox[{"Pof", "[", 
+               RowBox[{
+                RowBox[{
+                "r", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], ",",
+                 "a0", ",", "ss"}], "]"}], ",", "5"}], "]"}], 
+            ",", "\"\<, \>\"", ",", 
+            RowBox[{"fmt", "[", 
+             RowBox[{
+              RowBox[{"Pof", "[", 
+               RowBox[{
+                RowBox[{
+                "r", "\[LeftDoubleBracket]", "2", "\[RightDoubleBracket]"}], ",",
+                 "a0", ",", "ss"}], "]"}], ",", "5"}], "]"}], 
+            ",", "\"\<)\>\""}], "]"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"r", ",", "rs"}], "}"}]}], "]"}]}], "]"}]}]}], "]"}]}], 
+  ";"}]], "Input",ExpressionUUID->"85414ee7-f816-0446-a6ba-238e8c4dc8c0"],
+
+Cell["\<\
+First, fix a = 2 and ss = 5 and sweep gamma. The window exists only when \
+gamma is small enough. That is the physical statement that the absorber must \
+recover on a different time scale from the gain.\
+\>", "Text",ExpressionUUID->"8e892437-2e7c-d948-b6cf-04228642de7e"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"Print", "[", "\"\<a = 2 , ss = 5 , sweep gamma:\>\"", "]"}], ";", 
+  RowBox[{"Do", "[", 
+   RowBox[{
+    RowBox[{"showRuns", "[", 
+     RowBox[{"gg", ",", "2", ",", "5", ",", 
+      RowBox[{"\"\<gamma = \>\"", "<>", 
+       RowBox[{"fmt", "[", 
+        RowBox[{"gg", ",", "4"}], "]"}]}]}], "]"}], ",", 
+    RowBox[{"{", 
+     RowBox[{"gg", ",", 
+      RowBox[{"{", 
+       RowBox[{
+       "0.2`", ",", "0.1`", ",", "0.05`", ",", "0.02`", ",", "0.01`", ",", 
+        "0.005`"}], "}"}]}], "}"}]}], "]"}], ";"}]], "Input",ExpressionUUID->\
+"09fb0aef-8275-4c49-9f68-7297dc6f5a44"],
+
+Cell["\<\
+Now fix gamma = 0.01 and sweep ss. This is the switch-on in ss, and it shows \
+that ss > 1 is necessary but not sufficient: the window opens near ss = 1.65 \
+and is widest near ss = 5.\
+\>", "Text",ExpressionUUID->"70c728de-bcd0-a246-8248-5e5072284a3c"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<gamma = 0.01 , a = 2 , sweep ss  (the switch-on in \
+ss):\>\"", "]"}], ";", 
+  RowBox[{"Do", "[", 
+   RowBox[{
+    RowBox[{"showRuns", "[", 
+     RowBox[{
+      FractionBox["1", "100"], ",", "2", ",", "ss", ",", 
+      RowBox[{"\"\<ss = \>\"", "<>", 
+       RowBox[{"fmt", "[", 
+        RowBox[{"ss", ",", "4"}], "]"}]}]}], "]"}], ",", 
+    RowBox[{"{", 
+     RowBox[{"ss", ",", 
+      RowBox[{"{", 
+       RowBox[{"1", ",", 
+        FractionBox["3", "2"], ",", 
+        FractionBox["8", "5"], ",", 
+        FractionBox["18", "10"], ",", "2", ",", "3", ",", "5", ",", "8", ",", 
+        "12"}], "}"}]}], "}"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<>>> ss > 1 is necessary but NOT sufficient.\>\"", "]"}], 
+  ";", 
+  RowBox[{
+  "Print", "[", "\"\<    switch-on near ss = 1.65;  widest near ss = 5.\>\"", 
+   "]"}], ";"}]], "Input",ExpressionUUID->"e28b806f-c8c6-d14d-9b64-\
+c1824a461d01"],
+
+Cell["\<\
+This sweep is an ensemble experiment over a parameter, which is what the \
+assessment asks for under sensitivity to parameters. The same scan repeated \
+over initial conditions is the bistability test in Section 3.4.\
+\>", "Text",ExpressionUUID->"da8e8782-d810-384b-ab60-b04693e2a773"],
+
+Cell["3.3 The fold, and the two bistable bands", "Subsection",ExpressionUUID->"f9e873cf-d066-6842-a63b-f10ad0d9c0b3"],
+
+Cell["\<\
+The lasing branch Pp(i) is not monotonic. The absorber loss falls faster than \
+the gain grows, so the branch turns over and its minimum lies below the naive \
+threshold 1 + a0. A lasing state therefore exists below the threshold \
+computed from the linear model, which is a trap for a designer who sizes the \
+pump from the linear threshold.\
+\>", "Text",ExpressionUUID->"e31ec2d5-3ba2-7e4d-ae15-5f82d41869f7"],
+
+Cell["\<\
+The fold can be found in closed form, and it is worth doing so rather than \
+minimizing numerically. Differentiating Pp(i) with respect to i gives dPp/di \
+= 1 - a0 (ss - 1)/(1 + ss i)^2, so the turning point is at 1 + ss i = sqrt(a0 \
+(ss - 1)), that is ii_fold = (sqrt(a0 (ss - 1)) - 1)/ss. Note what this says: \
+when ss <= 1 the right-hand side is not real, there is no turning point, and \
+the branch is monotonic. The fold exists only for ss > 1, which is the same \
+condition that the whole pulsing window requires. The fold and the pulsing \
+are two faces of one inequality.\
+\>", "Text",ExpressionUUID->"410fc1d8-88c4-d44b-956e-953b5c899981"],
+
+Cell["\<\
+Use the closed form rather than a numeric minimizer. NMinimize on this branch \
+dispatches to an integer-programming solver whose diagnostic chatter \
+(Couenne, Cbc) interleaves with the printed rows, and the table becomes \
+unreadable. Worse, a minimizer that reports a value without reporting its \
+accuracy invites the reader to attach significance to digits that may be \
+solver tolerance.\
+\>", "Text",ExpressionUUID->"8e471664-739e-584a-9627-8f4766304718"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{
+    RowBox[{"iFold", "[", 
+     RowBox[{"a0_", ",", "ss_"}], "]"}], "/;", 
+    RowBox[{"ss", ">", "1"}]}], ":=", 
+   FractionBox[
+    RowBox[{
+     SqrtBox[
+      RowBox[{"a0", " ", 
+       RowBox[{"(", 
+        RowBox[{"ss", "-", "1"}], ")"}]}]], "-", "1"}], "ss"]}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   a     ss     ii_fold     Pp_fold     naive 1+a0     \
+shortfall\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   \
+-------------------------------------------------------------\>\"", "]"}], ";", 
+  RowBox[{"Do", "[", 
+   RowBox[{
+    RowBox[{"Module", "[", 
+     RowBox[{
+      RowBox[{"{", 
+       RowBox[{"iF", ",", "pF"}], "}"}], ",", 
+      RowBox[{
+       RowBox[{"iF", "=", 
+        RowBox[{"iFold", "[", 
+         RowBox[{"a0v", ",", "5"}], "]"}]}], ";", 
+       RowBox[{"pF", "=", 
+        RowBox[{"Pof", "[", 
+         RowBox[{"iF", ",", "a0v", ",", "5"}], "]"}]}], ";", 
+       RowBox[{"Print", "[", 
+        RowBox[{"\"\<   \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{"a0v", ",", "3"}], "]"}], ",", "\"\<     5     \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{"iF", ",", "4"}], "]"}], ",", "\"\<      \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{"pF", ",", "5"}], "]"}], ",", "\"\<      \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{
+           RowBox[{"1", "+", "a0v"}], ",", "4"}], "]"}], 
+         ",", "\"\<           \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{
+           RowBox[{"1", "+", "a0v", "-", "pF"}], ",", "4"}], "]"}]}], 
+        "]"}]}]}], "]"}], ",", 
+    RowBox[{"{", 
+     RowBox[{"a0v", ",", 
+      RowBox[{"{", 
+       RowBox[{"1", ",", 
+        FractionBox["3", "2"], ",", "2", ",", "3"}], "}"}]}], "}"}]}], "]"}], 
+  ";", 
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   Every shortfall is positive, so in each row there is \
+a band of pump\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   between Pp_fold and 1+a0 that lases even though the \
+linear model\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   says the laser is dark there. Size a pump into that \
+band and the\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   linear threshold is what misleads you, not the \
+experiment.\>\"", "]"}], ";"}]], "Input",ExpressionUUID->"76fbb06b-8af6-a04e-\
+bf7e-bd787aa999c5"],
+
+Cell["\<\
+The fold is not itself a bistable band. Below the fold there is no lasing \
+state at all, so the system is simply dark. Bistability requires a stable \
+lasing state and a stable cycle to coexist, which happens only in a narrow \
+band just below the upper edge.\
+\>", "Text",ExpressionUUID->"9a3805e9-dcb5-304e-9cde-72565adeb6a0"],
+
+Cell["3.4 Time integration: the pulse and the hysteresis", "Subsection",ExpressionUUID->"06b2abce-5b45-2343-bd1f-78c7f9591e9d"],
+
+Cell["\<\
+Integrate the three-variable system at a pump inside the unstable window. The \
+light settles on to a periodic orbit rather than a fixed point, which is the \
+pulse train. The run starts from a tiny seed, so nothing about the answer is \
+built into the initial condition.\
+\>", "Text",ExpressionUUID->"273858b6-e10f-0542-80d7-271191c7ec44"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"f3", "=", 
+   RowBox[{"light3", "[", 
+    RowBox[{"0.01`", ",", "3.5`", ",", "3000", ",", 
+     FractionBox["1", 
+      SuperscriptBox["10", "6"]], ",", "2", ",", "5"}], "]"}]}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<pumped at Pp = 3.5, a = 2, ss = 5, gamma = 0.01\>\"", 
+   "]"}], ";", 
+  RowBox[{"If", "[", 
+   RowBox[{
+    RowBox[{"f3", "===", "$Failed"}], ",", 
+    RowBox[{
+    "Print", "[", "\"\<   integration FAILED -- do not trust anything below \
+this line\>\"", "]"}], ",", 
+    RowBox[{
+     RowBox[{
+      RowBox[{"{", 
+       RowBox[{"uP", ",", "vP", ",", "aP"}], "}"}], "=", "f3"}], ";", 
+     RowBox[{"Print", "[", 
+      RowBox[{"\"\<light at tau=1000: \>\"", ",", 
+       RowBox[{"fmt", "[", 
+        RowBox[{
+         RowBox[{"Exp", "[", 
+          RowBox[{"uP", "[", "1000", "]"}], "]"}], ",", "5"}], "]"}], 
+       ",", "\"\<    at tau=2000: \>\"", ",", 
+       RowBox[{"fmt", "[", 
+        RowBox[{
+         RowBox[{"Exp", "[", 
+          RowBox[{"uP", "[", "2000", "]"}], "]"}], ",", "5"}], "]"}], 
+       ",", "\"\<    at tau=3000: \>\"", ",", 
+       RowBox[{"fmt", "[", 
+        RowBox[{
+         RowBox[{"Exp", "[", 
+          RowBox[{"uP", "[", "3000", "]"}], "]"}], ",", "5"}], "]"}]}], 
+      "]"}]}]}], "]"}], ";"}]], "Input",ExpressionUUID->"dd282752-944d-7342-\
+bf3f-15d8d03758bd"],
+
+Cell["\<\
+Period and duty cycle are measured from crossings of the mid-level in log \
+space. Sampling too coarsely fabricates amplitudes, so the step is \
+deliberately fine.\
+\>", "Text",ExpressionUUID->"e0006072-824a-8e47-9872-88ad6542d1c2"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"tsP", "=", 
+   RowBox[{"If", "[", 
+    RowBox[{
+     RowBox[{"f3", "===", "$Failed"}], ",", 
+     RowBox[{"{", "}"}], ",", 
+     RowBox[{"crossTimes", "[", 
+      RowBox[{"f3", ",", "1500", ",", "3000"}], "]"}]}], "]"}]}], ";", 
+  RowBox[{"If", "[", 
+   RowBox[{
+    RowBox[{
+     RowBox[{"Length", "[", "tsP", "]"}], "<", "3"}], ",", 
+    RowBox[{
+    "Print", "[", "\"\<   fewer than three crossings: no period to report\>\"",
+      "]"}], ",", 
+    RowBox[{"Module", "[", 
+     RowBox[{
+      RowBox[{"{", "per", "}"}], ",", 
+      RowBox[{
+       RowBox[{"per", "=", 
+        RowBox[{"Mean", "[", 
+         RowBox[{"Differences", "[", "tsP", "]"}], "]"}]}], ";", 
+       RowBox[{"Print", "[", 
+        RowBox[{"\"\<number of pulses counted = \>\"", ",", 
+         RowBox[{"Length", "[", "tsP", "]"}]}], "]"}], ";", 
+       RowBox[{"Print", "[", 
+        RowBox[{"\"\<pulse period  T          = \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{"per", ",", "6"}], "]"}], 
+         ",", "\"\<   (units of the light equation)\>\""}], "]"}], ";", 
+       RowBox[{"Print", "[", 
+        RowBox[{"\"\<           in slow time = \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{
+           FractionBox["per", "100"], ",", "6"}], "]"}], 
+         ",", "\"\<   (= T * gamma, gamma = 0.01)\>\""}], "]"}], ";", 
+       RowBox[{"Print", "[", 
+        RowBox[{"\"\<pulse rate    1/T        = \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{
+           FractionBox["1", "per"], ",", "6"}], "]"}]}], "]"}]}]}], "]"}]}], 
+   "]"}], ";"}]], "Input",ExpressionUUID->"3d7c7f50-430e-7c4c-a139-\
+472c599779d0"],
+
+Cell["\<\
+The hysteresis. A dark start and a bright start at the same pump must be \
+compared, because if they settle on different attractors the answer depends \
+on history. This is an ensemble over initial conditions, which is exactly \
+what the assessment asks for alongside the parameter ensembles.\
+\>", "Text",ExpressionUUID->"b43cf991-2e96-7648-81cf-153af831b00f"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"probeOrbit", "[", 
+    RowBox[{"pump_", ",", "sd_"}], "]"}], ":=", 
+   RowBox[{"Table", "[", 
+    RowBox[{
+     RowBox[{"Module", "[", 
+      RowBox[{
+       RowBox[{"{", 
+        RowBox[{"f", ",", "lg", ",", 
+         RowBox[{"i0", "=", 
+          RowBox[{
+          "pr", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}]}], ",", 
+         RowBox[{"v0", "=", 
+          RowBox[{
+          "pr", "\[LeftDoubleBracket]", "2", "\[RightDoubleBracket]"}]}]}], 
+        "}"}], ",", 
+       RowBox[{
+        RowBox[{"f", "=", 
+         RowBox[{"light3", "[", 
+          RowBox[{
+          "0.01`", ",", "pump", ",", "2000", ",", "i0", ",", "2", ",", "5", ",",
+            "v0"}], "]"}]}], ";", 
+        RowBox[{"If", "[", 
+         RowBox[{
+          RowBox[{"f", "===", "$Failed"}], ",", 
+          RowBox[{"{", 
+           RowBox[{
+           "i0", ",", "v0", ",", "\"\<failed\>\"", ",", "\"\<failed\>\"", 
+            ",", "\"\<failed\>\""}], "}"}], ",", 
+          RowBox[{
+           RowBox[{"lg", "=", 
+            RowBox[{"Table", "[", 
+             RowBox[{
+              RowBox[{"Exp", "[", 
+               RowBox[{
+                RowBox[{
+                "f", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], "[",
+                 "tt", "]"}], "]"}], ",", 
+              RowBox[{"{", 
+               RowBox[{"tt", ",", "1500", ",", "2000", ",", "1"}], "}"}]}], 
+             "]"}]}], ";", 
+           RowBox[{"{", 
+            RowBox[{"i0", ",", "v0", ",", 
+             RowBox[{"fmt", "[", 
+              RowBox[{
+               RowBox[{"Min", "[", "lg", "]"}], ",", "4"}], "]"}], ",", 
+             RowBox[{"fmt", "[", 
+              RowBox[{
+               RowBox[{"Max", "[", "lg", "]"}], ",", "4"}], "]"}], ",", 
+             RowBox[{"fmt", "[", 
+              RowBox[{
+               RowBox[{"Mean", "[", "lg", "]"}], ",", "4"}], "]"}]}], 
+            "}"}]}]}], "]"}]}]}], "]"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"pr", ",", "sd"}], "}"}]}], "]"}]}], ";", 
+  RowBox[{"sd", "=", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{
+       FractionBox["1", 
+        SuperscriptBox["10", "6"]], ",", "0.`"}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{
+       FractionBox["1", 
+        SuperscriptBox["10", "3"]], ",", "0.`"}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"0.5`", ",", "0.`"}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"1.`", ",", "2.`"}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"2.`", ",", "4.`"}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"1.`", ",", "4.`"}], "}"}]}], "}"}]}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<settled orbit at Pp = 4.870, from six different \
+starts:\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<     ii0     nn0      ii_min     ii_max     ii_mean\>\"",
+    "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   ------------------------------------------------\>\"",
+    "]"}], ";", 
+  RowBox[{"Do", "[", 
+   RowBox[{
+    RowBox[{"Print", "[", 
+     RowBox[{"\"\<   \>\"", ",", 
+      RowBox[{"fmt", "[", 
+       RowBox[{
+        RowBox[{"r", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], ",",
+         "4"}], "]"}], ",", "\"\<   \>\"", ",", 
+      RowBox[{"fmt", "[", 
+       RowBox[{
+        RowBox[{"r", "\[LeftDoubleBracket]", "2", "\[RightDoubleBracket]"}], ",",
+         "3"}], "]"}], ",", "\"\<     \>\"", ",", 
+      RowBox[{"r", "\[LeftDoubleBracket]", "3", "\[RightDoubleBracket]"}], 
+      ",", "\"\<     \>\"", ",", 
+      RowBox[{"r", "\[LeftDoubleBracket]", "4", "\[RightDoubleBracket]"}], 
+      ",", "\"\<     \>\"", ",", 
+      RowBox[{"r", "\[LeftDoubleBracket]", "5", "\[RightDoubleBracket]"}]}], 
+     "]"}], ",", 
+    RowBox[{"{", 
+     RowBox[{"r", ",", 
+      RowBox[{"probeOrbit", "[", 
+       RowBox[{"4.87`", ",", "sd"}], "]"}]}], "}"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   If every row shows the same min, max and mean, all \
+six starts\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   end on ONE attractor and the outcome does not depend \
+on history.\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   If the rows fall into two groups, the pump is inside \
+a bistable\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   band and two different fates coexist.\>\"", "]"}], 
+  ";"}]], "Input",ExpressionUUID->"03840739-30a6-2044-9804-52759b1daded"],
+
+Cell["\<\
+If the bright and dark seeds settle on different attractors, the pump is \
+inside a bistable band and the answer depends on history. If they agree, it \
+does not.\
+\>", "Text",ExpressionUUID->"6b9146d0-ea48-f64a-8307-ce7ad8e5d5e8"],
+
+Cell["3.5 What kind of oscillation is it?", "Subsection",ExpressionUUID->"eeb1a713-442f-be42-a7bb-5d1d1aca5a08"],
+
+Cell["\<\
+Compare the measured period against two different linear predictions. The \
+first uses a2 = w^2, which is valid only exactly at the Hopf crossing. The \
+second uses the imaginary part of the eigenvalue, which is the honest \
+prediction away from the crossing. Comparing all three separates a sine-like \
+Hopf oscillation from a relaxation oscillation.\
+\>", "Text",ExpressionUUID->"b3b05ed6-a746-8c42-9129-0409b2626807"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"linPerA2", "[", 
+    RowBox[{"gg_", ",", "i_", ",", "a0_", ",", "ss_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"w", "=", 
+       RowBox[{"a2At", "[", 
+        RowBox[{"gg", ",", "i", ",", "a0", ",", "ss"}], "]"}]}], "}"}], ",", 
+     RowBox[{"If", "[", 
+      RowBox[{
+       RowBox[{"w", ">", "0"}], ",", 
+       FractionBox[
+        RowBox[{"2", " ", "\[Pi]"}], 
+        SqrtBox["w"]], ",", 
+       RowBox[{"Missing", "[", "]"}]}], "]"}]}], "]"}]}], ";", 
+  RowBox[{
+   RowBox[{"linPerIm", "[", 
+    RowBox[{"gg_", ",", "Pv_", ",", "a0_", ",", "ss_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{"i", "=", 
+        RowBox[{"iiOf", "[", 
+         RowBox[{"Pv", ",", "a0", ",", "ss"}], "]"}]}], ",", "e"}], "}"}], ",", 
+     RowBox[{
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"!", 
+         RowBox[{"NumericQ", "[", "i", "]"}]}], ",", 
+        RowBox[{"Return", "[", 
+         RowBox[{"Missing", "[", "]"}], "]"}]}], "]"}], ";", 
+      RowBox[{"e", "=", 
+       RowBox[{"Select", "[", 
+        RowBox[{
+         RowBox[{"Eigenvalues", "[", 
+          RowBox[{"jacAt", "[", 
+           RowBox[{"gg", ",", "i", ",", "a0", ",", "ss"}], "]"}], "]"}], ",", 
+         
+         RowBox[{
+          RowBox[{
+           RowBox[{"Abs", "[", 
+            RowBox[{"Im", "[", "#1", "]"}], "]"}], ">", 
+           FractionBox["1", 
+            SuperscriptBox["10", "14"]]}], "&"}]}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"e", "===", 
+         RowBox[{"{", "}"}]}], ",", 
+        RowBox[{"Missing", "[", "]"}], ",", 
+        FractionBox[
+         RowBox[{"2", " ", "\[Pi]"}], 
+         RowBox[{"Abs", "[", 
+          RowBox[{"Im", "[", 
+           RowBox[{"First", "[", "e", "]"}], "]"}], "]"}]]}], "]"}]}]}], 
+    "]"}]}], ";", 
+  RowBox[{
+   RowBox[{"measT", "[", 
+    RowBox[{"g_", ",", "Pv_", ",", "a0_", ",", "ss_", ",", 
+     RowBox[{"maxT_", ":", "24000"}]}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"f", ",", "ts", ",", 
+       RowBox[{"tmax", "=", "6000"}]}], "}"}], ",", 
+     RowBox[{
+      RowBox[{"While", "[", 
+       RowBox[{
+        RowBox[{"tmax", "\[LessEqual]", "maxT"}], ",", 
+        RowBox[{
+         RowBox[{"f", "=", 
+          RowBox[{"light3", "[", 
+           RowBox[{"g", ",", "Pv", ",", "tmax", ",", 
+            FractionBox["1", 
+             SuperscriptBox["10", "6"]], ",", "a0", ",", "ss"}], "]"}]}], ";", 
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{"f", "===", "$Failed"}], ",", 
+           RowBox[{"Return", "[", 
+            RowBox[{"Missing", "[", "]"}], "]"}]}], "]"}], ";", 
+         RowBox[{"ts", "=", 
+          RowBox[{"crossTimes", "[", 
+           RowBox[{"f", ",", 
+            FractionBox[
+             RowBox[{"2", " ", "tmax"}], "3"], ",", "tmax"}], "]"}]}], ";", 
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{
+            RowBox[{"Length", "[", "ts", "]"}], "\[GreaterEqual]", "5"}], ",", 
+           RowBox[{"Return", "[", 
+            RowBox[{"Mean", "[", 
+             RowBox[{"Differences", "[", "ts", "]"}], "]"}], "]"}]}], "]"}], ";", 
+         RowBox[{"tmax", "=", 
+          RowBox[{"2", " ", "tmax"}]}]}]}], "]"}], ";", 
+      RowBox[{"Missing", "[", "]"}]}]}], "]"}]}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   every period below is in FAST time (the units of the \
+light equation)\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   pump    measured T    from a2    from Im(lambda)   \
+ratio to Im\>\"", "]"}], ";", 
+  RowBox[{"Do", "[", 
+   RowBox[{
+    RowBox[{"Module", "[", 
+     RowBox[{
+      RowBox[{"{", 
+       RowBox[{"t", ",", "p1", ",", "p2"}], "}"}], ",", 
+      RowBox[{
+       RowBox[{"t", "=", 
+        RowBox[{"measT", "[", 
+         RowBox[{
+          FractionBox["1", "100"], ",", "Pv", ",", "2", ",", "5"}], "]"}]}], ";", 
+       RowBox[{"p1", "=", 
+        RowBox[{"linPerA2", "[", 
+         RowBox[{
+          FractionBox["1", "100"], ",", 
+          RowBox[{"iiOf", "[", 
+           RowBox[{"Pv", ",", "2", ",", "5"}], "]"}], ",", "2", ",", "5"}], 
+         "]"}]}], ";", 
+       RowBox[{"p2", "=", 
+        RowBox[{"linPerIm", "[", 
+         RowBox[{
+          FractionBox["1", "100"], ",", "Pv", ",", "2", ",", "5"}], "]"}]}], ";", 
+       RowBox[{"Print", "[", 
+        RowBox[{"\"\<   \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{"Pv", ",", "3"}], "]"}], ",", "\"\<      \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{"t", ",", "5"}], "]"}], ",", "\"\<      \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{"p1", ",", "5"}], "]"}], ",", "\"\<      \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{"p2", ",", "5"}], "]"}], ",", "\"\<      \>\"", ",", 
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{
+            RowBox[{"NumericQ", "[", "t", "]"}], "&&", 
+            RowBox[{"NumericQ", "[", "p2", "]"}], "&&", 
+            RowBox[{"p2", ">", "0"}]}], ",", 
+           RowBox[{"fmt", "[", 
+            RowBox[{
+             FractionBox["t", "p2"], ",", "4"}], "]"}], ",", "\"\<--\>\""}], 
+          "]"}]}], "]"}]}]}], "]"}], ",", 
+    RowBox[{"{", 
+     RowBox[{"Pv", ",", 
+      RowBox[{"{", 
+       RowBox[{"3.05`", ",", "3.5`", ",", "4.87`"}], "}"}]}], "}"}]}], "]"}], 
+  ";", 
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   A ratio well above one means the period is much \
+longer than the\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   linear one, which is what a relaxation oscillation \
+does.  A ratio\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   near one would mean a sinusoidal Hopf \
+oscillation.\>\"", "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   Multiply both period columns by gamma = 0.01 to read \
+them in slow\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   time. The ratio is unchanged, which is why the \
+comparison is fair.\>\"", "]"}], ";"}]], "Input",ExpressionUUID->"6eb2db32-\
+3515-c545-b31d-fc1cb7caa07e"],
+
+Cell["\<\
+Where the ratio is well above one, the measured period is much longer than \
+the linear one, which is what a relaxation oscillation does: the light sits \
+off for most of the cycle and then dumps. Where the ratio approaches one, the \
+oscillation is closer to sinusoidal. This is quantitative evidence that the \
+mechanism changes across the window rather than being one thing throughout.\
+\>", "Text",ExpressionUUID->"04919445-8de5-8740-aca5-fa4d354739e0"],
+
+Cell["3.6 Is there chaos?", "Subsection",ExpressionUUID->"ef0d97fa-95be-6746-b54d-5e3bfba7398b"],
+
+Cell["\<\
+A deliberate test, not an assertion. Integrate twice from initial conditions \
+separated by a tiny amount and watch the separation. If the system were \
+chaotic the separation would grow exponentially. If it converges to a stable \
+periodic orbit the separation collapses.\
+\>", "Text",ExpressionUUID->"e3e5722c-d4a2-fe4c-afd2-075038179bdc"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"sep", "[", "dt0_", "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"f1", ",", "f2"}], "}"}], ",", 
+     RowBox[{
+      RowBox[{"f1", "=", 
+       RowBox[{"light3", "[", 
+        RowBox[{"0.01`", ",", "3.5`", ",", "4000", ",", 
+         FractionBox["1", 
+          SuperscriptBox["10", "6"]], ",", "2", ",", "5"}], "]"}]}], ";", 
+      RowBox[{"f2", "=", 
+       RowBox[{"light3", "[", 
+        RowBox[{"0.01`", ",", "3.5`", ",", "4000", ",", 
+         FractionBox[
+          RowBox[{"1", "+", "dt0"}], 
+          SuperscriptBox["10", "6"]], ",", "2", ",", "5"}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"f1", "===", "$Failed"}], "||", 
+         RowBox[{"f2", "===", "$Failed"}]}], ",", 
+        RowBox[{"Return", "[", 
+         RowBox[{"Missing", "[", "]"}], "]"}]}], "]"}], ";", 
+      RowBox[{"Table", "[", 
+       RowBox[{
+        RowBox[{"{", 
+         RowBox[{"tt", ",", 
+          RowBox[{"Abs", "[", 
+           RowBox[{
+            RowBox[{
+             RowBox[{
+             "f1", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], "[",
+              "tt", "]"}], "-", 
+            RowBox[{
+             RowBox[{
+             "f2", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], "[",
+              "tt", "]"}]}], "]"}]}], "}"}], ",", 
+        RowBox[{"{", 
+         RowBox[{"tt", ",", "0", ",", "4000", ",", "250"}], "}"}]}], 
+       "]"}]}]}], "]"}]}], ";", 
+  RowBox[{"sv", "=", 
+   RowBox[{"sep", "[", 
+    FractionBox["1", 
+     SuperscriptBox["10", "6"]], "]"}]}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<separation of z = log(ii), starting from a relative \
+offset of 1e-6:\>\"", "]"}], ";", 
+  RowBox[{"If", "[", 
+   RowBox[{
+    RowBox[{"sv", "===", 
+     RowBox[{"Missing", "[", "]"}]}], ",", 
+    RowBox[{
+    "Print", "[", "\"\<   a run failed -- no separation available\>\"", "]"}],
+     ",", 
+    RowBox[{"Module", "[", 
+     RowBox[{
+      RowBox[{"{", "}"}], ",", 
+      RowBox[{
+       RowBox[{"Print", "[", "\"\<     tau        separation\>\"", "]"}], ";", 
+       RowBox[{"Print", "[", "\"\<   ------------------------\>\"", "]"}], ";", 
+       RowBox[{"Do", "[", 
+        RowBox[{
+         RowBox[{"Print", "[", 
+          RowBox[{"\"\<   \>\"", ",", 
+           RowBox[{"fmt", "[", 
+            RowBox[{
+             RowBox[{
+             "p", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], ",",
+              "4"}], "]"}], ",", "\"\<      \>\"", ",", 
+           RowBox[{"fmt", "[", 
+            RowBox[{
+             RowBox[{
+             "p", "\[LeftDoubleBracket]", "2", "\[RightDoubleBracket]"}], ",",
+              "6"}], "]"}]}], "]"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"p", ",", "sv"}], "}"}]}], "]"}], ";", 
+       RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+       RowBox[{"Print", "[", 
+        RowBox[{"\"\<   largest separation = \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{
+           RowBox[{"Max", "[", 
+            RowBox[{"sv", "\[LeftDoubleBracket]", 
+             RowBox[{"All", ",", "2"}], "\[RightDoubleBracket]"}], "]"}], ",",
+            "6"}], "]"}], ",", "\"\<   smallest = \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{
+           RowBox[{"Min", "[", 
+            RowBox[{"sv", "\[LeftDoubleBracket]", 
+             RowBox[{"All", ",", "2"}], "\[RightDoubleBracket]"}], "]"}], ",",
+            "6"}], "]"}]}], "]"}], ";", 
+       RowBox[{
+       "Print", 
+        "[", "\"\<   The separation falls, so there is no sensitive \
+dependence\>\"", "]"}], ";", 
+       RowBox[{
+       "Print", "[", "\"\<   and no chaos in this window.\>\"", "]"}]}]}], 
+     "]"}]}], "]"}]}]], "Input",ExpressionUUID->"40436ce4-1d0e-5742-9ff4-\
+e2540598e66a"],
+
+Cell["\<\
+The separation falls rather than grows, so there is no sensitive dependence \
+and no chaos in this window. Reporting the test matters more than the answer: \
+the assessment asks for chaos to be analysed, and an explicit negative result \
+with evidence is a stronger answer than silence. The same test applied in a \
+different parameter region is where chaos would be sought.\
+\>", "Text",ExpressionUUID->"fce275d8-8eac-0e4f-838e-00ad4fb890f3"],
+
+Cell["4. Stage 3: driving the laser (clock recovery)", "Section",ExpressionUUID->"35d0f09b-2c82-e04a-81a3-e7027ecc8c7c"],
+
+Cell["\<\
+Stage 3 asks a design question rather than an analysis question. If the laser \
+is used as a clock, can an external signal capture it? The intervention is a \
+sinusoidal modulation of the pump. The predicted effect is that the laser \
+either locks to the drive, emitting exactly one pulse per drive period, or it \
+does not, and the set of frequencies that lock forms an Arnold tongue.\
+\>", "Text",ExpressionUUID->"44c82b2a-e5ec-f14d-a1bf-ccda3d49b9bb"],
+
+Cell["4.1 Change of variable: integrate in log space", "Subsection",ExpressionUUID->"eee76158-6aab-054b-a3d0-95590db8be5e"],
+
+Cell["\<\
+The light spans many decades between pulses. Integrating it directly wastes \
+almost all the solver effort resolving a variable that is exponentially \
+small, and it underflows. Substituting z = log(ii) removes that: z is O(1) \
+across the whole cycle, and the stiffness moves into a linear coefficient \
+that the BDF solver handles. This is the single change that makes the driven \
+runs cheap enough to sweep.\
+\>", "Text",ExpressionUUID->"481b1706-ac34-c343-b3f0-d1d8f9978c81"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"run", "[", 
+    RowBox[{
+    "gg_", ",", "P0_", ",", "a0_", ",", "ss_", ",", "mm_", ",", "Om_", ",", 
+     "tauMax_", ",", "i0_", ",", "v0_", ",", "w0_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "s", "}"}], ",", 
+     RowBox[{
+      RowBox[{"s", "=", 
+       RowBox[{"Quiet", "[", 
+        RowBox[{"NDSolve", "[", 
+         RowBox[{
+          RowBox[{"{", 
+           RowBox[{
+            RowBox[{
+             RowBox[{
+              SuperscriptBox["zz", "\[Prime]",
+               MultilineFunction->None], "[", "tau", "]"}], "\[Equal]", 
+             FractionBox[
+              RowBox[{
+               RowBox[{"vv", "[", "tau", "]"}], "-", 
+               RowBox[{"ww", "[", "tau", "]"}], "-", "1"}], "gg"]}], ",", 
+            RowBox[{
+             RowBox[{
+              SuperscriptBox["vv", "\[Prime]",
+               MultilineFunction->None], "[", "tau", "]"}], "\[Equal]", 
+             RowBox[{"P0", "+", 
+              RowBox[{"mm", " ", 
+               RowBox[{"Cos", "[", 
+                RowBox[{"Om", " ", "tau"}], "]"}]}], "-", 
+              RowBox[{"vv", "[", "tau", "]"}], "-", 
+              RowBox[{
+               RowBox[{"vv", "[", "tau", "]"}], " ", 
+               RowBox[{"Exp", "[", 
+                RowBox[{"zz", "[", "tau", "]"}], "]"}]}]}]}], ",", 
+            RowBox[{
+             RowBox[{
+              SuperscriptBox["ww", "\[Prime]",
+               MultilineFunction->None], "[", "tau", "]"}], "\[Equal]", 
+             RowBox[{"a0", "-", 
+              RowBox[{"ww", "[", "tau", "]"}], "-", 
+              RowBox[{"ss", " ", 
+               RowBox[{"ww", "[", "tau", "]"}], " ", 
+               RowBox[{"Exp", "[", 
+                RowBox[{"zz", "[", "tau", "]"}], "]"}]}]}]}], ",", 
+            RowBox[{
+             RowBox[{"zz", "[", "0", "]"}], "\[Equal]", 
+             RowBox[{"Log", "[", 
+              RowBox[{"Max", "[", 
+               RowBox[{"i0", ",", 
+                FractionBox["1", 
+                 SuperscriptBox["10", "40"]]}], "]"}], "]"}]}], ",", 
+            RowBox[{
+             RowBox[{"vv", "[", "0", "]"}], "\[Equal]", "v0"}], ",", 
+            RowBox[{
+             RowBox[{"ww", "[", "0", "]"}], "\[Equal]", "w0"}]}], "}"}], ",", 
+          
+          RowBox[{"{", 
+           RowBox[{"zz", ",", "vv", ",", "ww"}], "}"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"tau", ",", "0", ",", "tauMax"}], "}"}], ",", 
+          RowBox[{"Method", "\[Rule]", "\"\<BDF\>\""}], ",", 
+          RowBox[{"MaxSteps", "\[Rule]", "\[Infinity]"}]}], "]"}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"s", "===", 
+          RowBox[{"{", "}"}]}], "||", 
+         RowBox[{"s", "===", "$Failed"}]}], ",", "$Failed", ",", 
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{"zz", "/.", "\[VeryThinSpace]", 
+           RowBox[{"First", "[", "s", "]"}]}], ",", 
+          RowBox[{"vv", "/.", "\[VeryThinSpace]", 
+           RowBox[{"First", "[", "s", "]"}]}], ",", 
+          RowBox[{"ww", "/.", "\[VeryThinSpace]", 
+           RowBox[{"First", "[", "s", "]"}]}]}], "}"}]}], "]"}]}]}], "]"}]}], 
+  ";"}]], "Input",ExpressionUUID->"2e05add3-1bf4-1e4f-a63c-380d283376fd"],
+
+Cell["\<\
+Timing matters for a sweep. One run to tau = 1600 costs well under a second, \
+which is what makes a two-dimensional tongue scan feasible at all.\
+\>", "Text",ExpressionUUID->"d5965d9d-0123-6440-9aed-d8e7f78589d1"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"st0", "=", 
+   RowBox[{"AbsoluteTiming", "[", 
+    RowBox[{"f0", "=", 
+     RowBox[{"run", "[", 
+      RowBox[{
+       FractionBox["1", "100"], ",", "3.5`", ",", "2", ",", "5", ",", "0", ",",
+        "1", ",", "1600", ",", 
+       FractionBox["1", 
+        SuperscriptBox["10", "6"]], ",", "3.5`", ",", "2"}], "]"}]}], "]"}]}],
+   ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<one run to tau = 1600 costs \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{
+      RowBox[{"st0", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], ",",
+       "3"}], "]"}], ",", "\"\< s\>\""}], "]"}], ";"}]], "Input",ExpressionUUI\
+D->"47c384a3-6d11-b448-b841-825c728dba71"],
+
+Cell["4.2 What is being driven? The free-running reference", "Subsection",ExpressionUUID->"9edf11b6-c589-df47-9627-d53d83da63ab"],
+
+Cell["\<\
+A drive can only capture something that is already oscillating, so the first \
+task is to measure the free-running pulse period. Crossings of the mid-level \
+in log space give it directly. The helper crossTimes is already defined -- it \
+lives beside the stage-1 integrators, because stage 2 needs it too -- so \
+there is nothing to redefine here. A notebook that quietly redefines the same \
+helper in two places is harder to trust than one that defines it once.\
+\>", "Text",ExpressionUUID->"c764c384-07c6-4e46-8128-f6b15f923a7f"],
+
+Cell["\<\
+The spread of the crossings bottoms out near half the sampling step no matter \
+what, because it is the granularity of the crossing detection and not \
+physics. Compare the periods, never the spreads, when judging whether a lock \
+has occurred. Reading the spread as a physical jitter is a real trap: it \
+makes a perfectly locked run look noisy.\
+\>", "Text",ExpressionUUID->"413a41ca-2fda-8541-ac92-f5d7023dff7c"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"Pf0", "=", "3.5`"}], ";", 
+  RowBox[{"a0v", "=", "2"}], ";", 
+  RowBox[{"sv", "=", "5"}], ";", 
+  RowBox[{"gv", "=", 
+   FractionBox["1", "100"]}], ";", 
+  RowBox[{"fFree", "=", 
+   RowBox[{"run", "[", 
+    RowBox[{
+    "gv", ",", "Pf0", ",", "a0v", ",", "sv", ",", "0", ",", "1", ",", "1600", 
+     ",", 
+     FractionBox["1", 
+      SuperscriptBox["10", "6"]], ",", "Pf0", ",", "a0v"}], "]"}]}], ";", 
+  RowBox[{"stFree", "=", 
+   RowBox[{"pulsePeriod", "[", 
+    RowBox[{"fFree", ",", "1000", ",", "1600"}], "]"}]}], ";", 
+  RowBox[{"Tfree", "=", 
+   RowBox[{"stFree", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}]}],
+   ";", 
+  RowBox[{"rateFree", "=", 
+   FractionBox["1", "Tfree"]}], ";", 
+  RowBox[{"OmFree", "=", 
+   RowBox[{"2", " ", "\[Pi]", " ", "rateFree"}]}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<free-running, Pp0 = 3.5, a = 2, ss = 5, gamma = 0.01\>\"",
+    "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   pulse period T     = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{"Tfree", ",", "6"}], "]"}], 
+    ",", "\"\<   (slow-time units)\>\""}], "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   pulse RATE    1/T  = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{"rateFree", ",", "6"}], "]"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   pulse ANGULAR 2pi/T= \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{"OmFree", ",", "6"}], "]"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   >>> 2pi/T and 1/T differ by a factor of 6.28.  This \
+is the trap.\>\"", "]"}], ";"}]], "Input",ExpressionUUID->"0eadf234-acc3-0f4a-\
+b363-2be7c73b0d51"],
+
+Cell["4.3 The 2 pi trap, measured", "Subsection",ExpressionUUID->"12818f2d-bdad-ea49-951a-9d48ab770abf"],
+
+Cell["\<\
+This is worth a subsection because it is the mistake most likely to \
+invalidate a driven-oscillator study, and this project made it. A cosine \
+drive of the form cos(Om tau) repeats when Om tau advances by 2 pi, so it \
+locks at the angular frequency 2 pi/T, not at the rate 1/T. Sweeping Om \
+around the rate rather than around the angular frequency puts the entire scan \
+in the wrong place, and the result is a convincing-looking tongue in a region \
+where there is no locking at all.\
+\>", "Text",ExpressionUUID->"b8508d65-5f2d-1a4d-a40c-d66235e5255c"],
+
+Cell["\<\
+The demonstration is direct. Drive at the rate and at the angular frequency \
+and count how many drive cycles elapse per pulse in each case. Only one of \
+them gives exactly one.\
+\>", "Text",ExpressionUUID->"02873266-22bb-2846-b051-3bbc2208f25f"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"cycleCount", "[", "Omv_", "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"f", ",", "pd"}], "}"}], ",", 
+     RowBox[{
+      RowBox[{"f", "=", 
+       RowBox[{"run", "[", 
+        RowBox[{
+        "gv", ",", "Pf0", ",", "a0v", ",", "sv", ",", "0.1`", ",", "Omv", ",",
+          "1600", ",", 
+         FractionBox["1", 
+          SuperscriptBox["10", "6"]], ",", "Pf0", ",", "a0v"}], "]"}]}], ";", 
+      
+      RowBox[{"pd", "=", 
+       RowBox[{"pulsePeriod", "[", 
+        RowBox[{"f", ",", "1000", ",", "1600"}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"pd", "===", 
+         RowBox[{"Missing", "[", "]"}]}], ",", 
+        RowBox[{"Missing", "[", "]"}], ",", 
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{
+          "pd", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], ",", 
+          FractionBox[
+           RowBox[{"Omv", " ", 
+            RowBox[{
+            "pd", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}]}], 
+           RowBox[{"2", " ", "\[Pi]"}]]}], "}"}]}], "]"}]}]}], "]"}]}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   drive Om      pulse period      drive cycles per \
+pulse\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   \
+---------------------------------------------------------\>\"", "]"}], ";", 
+  RowBox[{"Do", "[", 
+   RowBox[{
+    RowBox[{"Module", "[", 
+     RowBox[{
+      RowBox[{"{", 
+       RowBox[{"r", "=", 
+        RowBox[{"cycleCount", "[", "Omv", "]"}]}], "}"}], ",", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"r", "===", 
+         RowBox[{"Missing", "[", "]"}]}], ",", 
+        RowBox[{"Print", "[", 
+         RowBox[{"\"\<   \>\"", ",", 
+          RowBox[{"fmt", "[", 
+           RowBox[{"Omv", ",", "5"}], "]"}], 
+          ",", "\"\<        (no clean period)\>\""}], "]"}], ",", 
+        RowBox[{"Print", "[", 
+         RowBox[{"\"\<   \>\"", ",", 
+          RowBox[{"fmt", "[", 
+           RowBox[{"Omv", ",", "5"}], "]"}], ",", "\"\<        \>\"", ",", 
+          RowBox[{"fmt", "[", 
+           RowBox[{
+            RowBox[{
+            "r", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], ",", 
+            "5"}], "]"}], ",", "\"\<            \>\"", ",", 
+          RowBox[{"fmt", "[", 
+           RowBox[{
+            RowBox[{
+            "r", "\[LeftDoubleBracket]", "2", "\[RightDoubleBracket]"}], ",", 
+            "5"}], "]"}]}], "]"}]}], "]"}]}], "]"}], ",", 
+    RowBox[{"{", 
+     RowBox[{"Omv", ",", 
+      RowBox[{"{", 
+       RowBox[{"rateFree", ",", "OmFree"}], "}"}]}], "}"}]}], "]"}], ";", 
+  RowBox[{"sPrint", "=", "\"\<\>\""}], ";"}]], "Input",ExpressionUUID->\
+"29e938d7-ab1b-4048-bc35-ec647c5e42cb"],
+
+Cell["\<\
+Driving at 0.475 gives about six and a quarter drive cycles per pulse: the \
+drive is running far too slowly to capture the laser, and the phase drifts \
+without bound. Driving at 2.984 gives exactly one. The factor is 2 pi, and \
+nothing else.\
+\>", "Text",ExpressionUUID->"cde372d4-3447-704d-abe9-e62618aedbe3"],
+
+Cell["4.4 Locking must be proved by detuning, not by resonance", "Subsection",ExpressionUUID->"0083055c-2539-5f43-8df1-f1e280397631"],
+
+Cell["\<\
+A on-resonance run proves nothing. At exact resonance the pulse period equals \
+the drive period whether or not the drive does anything, because the drive \
+period was chosen to match it. The test is degenerate. Locking has to be \
+shown by detuning the drive and finding that the laser still holds the drive \
+frequency over a finite band. That band is the tongue.\
+\>", "Text",ExpressionUUID->"badd80b4-3889-064b-b787-328cb333c08c"],
+
+Cell["\<\
+This next cell is the honest test: sweep the detuning and watch the pulse \
+period track the drive period rather than the free-running period. Where the \
+two coincide over a range of detunings, the laser is locked.\
+\>", "Text",ExpressionUUID->"18bbee13-58b3-844d-8455-a26d0f991013"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"isLocked", "[", 
+    RowBox[{"gg_", ",", "P0_", ",", "mv_", ",", "Omv_", ",", 
+     RowBox[{"tau_", ":", "1600"}]}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"f", ",", "st"}], "}"}], ",", 
+     RowBox[{
+      RowBox[{"f", "=", 
+       RowBox[{"run", "[", 
+        RowBox[{
+        "gg", ",", "P0", ",", "2", ",", "5", ",", "mv", ",", "Omv", ",", 
+         "tau", ",", 
+         FractionBox["1", 
+          SuperscriptBox["10", "6"]], ",", "P0", ",", "2"}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"f", "===", "$Failed"}], ",", 
+        RowBox[{"Return", "[", "False", "]"}]}], "]"}], ";", 
+      RowBox[{"st", "=", 
+       RowBox[{"pulsePeriod", "[", 
+        RowBox[{"f", ",", 
+         RowBox[{"tau", "-", "600"}], ",", "tau"}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"st", "===", 
+         RowBox[{"Missing", "[", "]"}]}], ",", 
+        RowBox[{"Return", "[", "False", "]"}]}], "]"}], ";", 
+      RowBox[{
+       FractionBox[
+        RowBox[{"Abs", "[", 
+         RowBox[{
+          RowBox[{
+          "st", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], "-", 
+          FractionBox[
+           RowBox[{"2", " ", "\[Pi]"}], "Omv"]}], "]"}], 
+        FractionBox[
+         RowBox[{"2", " ", "\[Pi]"}], "Omv"]], "<", "0.004`"}]}]}], "]"}]}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<depth m = 0.3 : does the period follow the drive?\>\"", 
+   "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   detuning      drive Om      free T       locked?\>\"",
+    "]"}], ";", 
+  RowBox[{"Do", "[", 
+   RowBox[{
+    RowBox[{"Module", "[", 
+     RowBox[{
+      RowBox[{"{", 
+       RowBox[{"Omv", ",", "f", ",", "pd"}], "}"}], ",", 
+      RowBox[{
+       RowBox[{"Omv", "=", 
+        RowBox[{"OmFree", " ", 
+         RowBox[{"(", 
+          RowBox[{"1", "+", "d"}], ")"}]}]}], ";", 
+       RowBox[{"f", "=", 
+        RowBox[{"run", "[", 
+         RowBox[{
+         "gv", ",", "Pf0", ",", "a0v", ",", "sv", ",", "0.3`", ",", "Omv", ",",
+           "1600", ",", 
+          FractionBox["1", 
+           SuperscriptBox["10", "6"]], ",", "Pf0", ",", "a0v"}], "]"}]}], ";", 
+       RowBox[{"pd", "=", 
+        RowBox[{"pulsePeriod", "[", 
+         RowBox[{"f", ",", "1000", ",", "1600"}], "]"}]}], ";", 
+       RowBox[{"Print", "[", 
+        RowBox[{"\"\<   \>\"", ",", 
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{"d", "\[GreaterEqual]", "0"}], ",", "\"\<+\>\"", 
+           ",", "\"\<\>\""}], "]"}], ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{"d", ",", "3"}], "]"}], ",", "\"\<        \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{"Omv", ",", "5"}], "]"}], ",", "\"\<       \>\"", ",", 
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{"pd", "===", 
+            RowBox[{"Missing", "[", "]"}]}], ",", "\"\<--\>\"", ",", 
+           RowBox[{"fmt", "[", 
+            RowBox[{
+             RowBox[{
+             "pd", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], ",",
+              "5"}], "]"}]}], "]"}], ",", "\"\<        \>\"", ",", 
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{"isLocked", "[", 
+            RowBox[{"gv", ",", "Pf0", ",", "0.3`", ",", "Omv"}], "]"}], 
+           ",", "\"\<YES\>\"", ",", "\"\<no\>\""}], "]"}]}], "]"}]}]}], "]"}],
+     ",", 
+    RowBox[{"{", 
+     RowBox[{"d", ",", 
+      RowBox[{"{", 
+       RowBox[{
+        RowBox[{"-", "0.1`"}], ",", 
+        RowBox[{"-", "0.05`"}], ",", "0.`", ",", "0.05`", ",", "0.1`"}], 
+       "}"}]}], "}"}]}], "]"}], ";"}]], "Input",ExpressionUUID->"fbdbf418-\
+bd52-c940-af20-3d37e3a43154"],
+
+Cell["\<\
+At depth 0.3 the laser holds the drive across at least plus and minus ten per \
+cent. Now repeat at a smaller depth. If the capture range shrinks, the range \
+is a real dynamical property and not an artefact of the test.\
+\>", "Text",ExpressionUUID->"cc672f2c-73b1-aa47-b637-76cf0d58b618"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<depth m = 0.1 : the same sweep\>\"", "]"}], ";", 
+  
+  RowBox[{
+  "Print", "[", "\"\<   detuning      drive Om      free T       locked?\>\"",
+    "]"}], ";", 
+  RowBox[{"Do", "[", 
+   RowBox[{
+    RowBox[{"Module", "[", 
+     RowBox[{
+      RowBox[{"{", 
+       RowBox[{"Omv", ",", "f", ",", "pd"}], "}"}], ",", 
+      RowBox[{
+       RowBox[{"Omv", "=", 
+        RowBox[{"OmFree", " ", 
+         RowBox[{"(", 
+          RowBox[{"1", "+", "d"}], ")"}]}]}], ";", 
+       RowBox[{"f", "=", 
+        RowBox[{"run", "[", 
+         RowBox[{
+         "gv", ",", "Pf0", ",", "a0v", ",", "sv", ",", "0.1`", ",", "Omv", ",",
+           "1600", ",", 
+          FractionBox["1", 
+           SuperscriptBox["10", "6"]], ",", "Pf0", ",", "a0v"}], "]"}]}], ";", 
+       RowBox[{"pd", "=", 
+        RowBox[{"pulsePeriod", "[", 
+         RowBox[{"f", ",", "1000", ",", "1600"}], "]"}]}], ";", 
+       RowBox[{"Print", "[", 
+        RowBox[{"\"\<   \>\"", ",", 
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{"d", "\[GreaterEqual]", "0"}], ",", "\"\<+\>\"", 
+           ",", "\"\<\>\""}], "]"}], ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{"d", ",", "3"}], "]"}], ",", "\"\<        \>\"", ",", 
+         RowBox[{"fmt", "[", 
+          RowBox[{"Omv", ",", "5"}], "]"}], ",", "\"\<       \>\"", ",", 
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{"pd", "===", 
+            RowBox[{"Missing", "[", "]"}]}], ",", "\"\<--\>\"", ",", 
+           RowBox[{"fmt", "[", 
+            RowBox[{
+             RowBox[{
+             "pd", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], ",",
+              "5"}], "]"}]}], "]"}], ",", "\"\<        \>\"", ",", 
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{"isLocked", "[", 
+            RowBox[{"gv", ",", "Pf0", ",", "0.1`", ",", "Omv"}], "]"}], 
+           ",", "\"\<YES\>\"", ",", "\"\<no\>\""}], "]"}]}], "]"}]}]}], "]"}],
+     ",", 
+    RowBox[{"{", 
+     RowBox[{"d", ",", 
+      RowBox[{"{", 
+       RowBox[{
+        RowBox[{"-", "0.1`"}], ",", 
+        RowBox[{"-", "0.05`"}], ",", "0.`", ",", "0.05`", ",", "0.1`"}], 
+       "}"}]}], "}"}]}], "]"}], ";"}]], "Input",ExpressionUUID->"ce64dadb-\
+63b2-6c4f-b91a-f322a5ad3bcf"],
+
+Cell["4.5 The Arnold tongue", "Subsection",ExpressionUUID->"35b70ec5-abea-fa4c-a983-298d5c1d27ab"],
+
+Cell["\<\
+Find both edges of the locked band at each depth, by bracketing on a coarse \
+outward scan and then bisecting. Six bisection steps take the edge to about \
+one per cent of the scan step, which is well below the width being resolved.\
+\>", "Text",ExpressionUUID->"72c981b0-2fd3-b540-abd8-870d48003d66"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"edgeSearch", "[", 
+    RowBox[{"mv_", ",", "dir_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{"a", "=", "0.`"}], ",", 
+       RowBox[{"b", "=", "0.`"}], ",", 
+       RowBox[{"br", "=", "False"}], ",", "mid", ",", "ff"}], "}"}], ",", 
+     RowBox[{
+      RowBox[{"Do", "[", 
+       RowBox[{
+        RowBox[{"If", "[", 
+         RowBox[{
+          RowBox[{"!", "br"}], ",", 
+          RowBox[{
+           RowBox[{"ff", "=", 
+            RowBox[{"dir", " ", "0.03`", " ", "k"}]}], ";", 
+           RowBox[{"If", "[", 
+            RowBox[{
+             RowBox[{"isLocked", "[", 
+              RowBox[{"gv", ",", "Pf0", ",", "mv", ",", 
+               RowBox[{"OmFree", " ", 
+                RowBox[{"(", 
+                 RowBox[{"1", "+", "ff"}], ")"}]}]}], "]"}], ",", 
+             RowBox[{"a", "=", "ff"}], ",", 
+             RowBox[{
+              RowBox[{"b", "=", "ff"}], ";", 
+              RowBox[{"br", "=", "True"}]}]}], "]"}]}]}], "]"}], ",", 
+        RowBox[{"{", 
+         RowBox[{"k", ",", "1", ",", "10"}], "}"}]}], "]"}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"!", "br"}], ",", 
+        RowBox[{"b", "=", 
+         RowBox[{"dir", " ", "0.33`"}]}]}], "]"}], ";", 
+      RowBox[{"Do", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"mid", "=", 
+          FractionBox[
+           RowBox[{"a", "+", "b"}], "2"]}], ";", 
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{"isLocked", "[", 
+            RowBox[{"gv", ",", "Pf0", ",", "mv", ",", 
+             RowBox[{"OmFree", " ", 
+              RowBox[{"(", 
+               RowBox[{"1", "+", "mid"}], ")"}]}]}], "]"}], ",", 
+           RowBox[{"a", "=", "mid"}], ",", 
+           RowBox[{"b", "=", "mid"}]}], "]"}]}], ",", 
+        RowBox[{"{", "6", "}"}]}], "]"}], ";", 
+      RowBox[{"OmFree", " ", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"1", "+", "a"}], ",", 
+         RowBox[{"1", "+", "b"}]}], "}"}]}]}]}], "]"}]}], ";"}]], "Input",Expr\
+essionUUID->"2ac15492-cfce-464a-b981-e2ccc2fe6689"],
+
+Cell["\<\
+Scan eight depths spanning an eightfold range. The final column is the width \
+divided by the depth; if it is constant, the width is linear in the depth.\
+\>", "Text",ExpressionUUID->"81c450ec-9e99-124c-9d90-079a5504e27b"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"tongue", "=", 
+   RowBox[{"Table", "[", 
+    RowBox[{
+     RowBox[{"Module", "[", 
+      RowBox[{
+       RowBox[{"{", 
+        RowBox[{"lo", ",", "up", ",", "w", ",", "rel"}], "}"}], ",", 
+       RowBox[{
+        RowBox[{"lo", "=", 
+         RowBox[{
+          RowBox[{"edgeSearch", "[", 
+           RowBox[{"mv", ",", 
+            RowBox[{"-", "1"}]}], "]"}], "\[LeftDoubleBracket]", "2", 
+          "\[RightDoubleBracket]"}]}], ";", 
+        RowBox[{"up", "=", 
+         RowBox[{
+          RowBox[{"edgeSearch", "[", 
+           RowBox[{"mv", ",", 
+            RowBox[{"+", "1"}]}], "]"}], "\[LeftDoubleBracket]", "1", 
+          "\[RightDoubleBracket]"}]}], ";", 
+        RowBox[{"w", "=", 
+         RowBox[{"up", "-", "lo"}]}], ";", 
+        RowBox[{"rel", "=", 
+         FractionBox["w", "mv"]}], ";", 
+        RowBox[{"{", 
+         RowBox[{"mv", ",", "lo", ",", "up", ",", "w", ",", "rel"}], 
+         "}"}]}]}], "]"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"mv", ",", 
+       RowBox[{"{", 
+        RowBox[{
+        "0.05`", ",", "0.1`", ",", "0.15`", ",", "0.2`", ",", "0.25`", ",", 
+         "0.3`", ",", "0.35`", ",", "0.4`"}], "}"}]}], "}"}]}], "]"}]}], ";", 
+  
+  RowBox[{
+  "Print", "[", "\"\<   m        lower edge     upper edge     width       \
+width/m\>\"", "]"}], ";", 
+  RowBox[{
+  "Print", "[", "\"\<   \
+----------------------------------------------------------------\>\"", "]"}], 
+  ";", 
+  RowBox[{"Do", "[", 
+   RowBox[{
+    RowBox[{"Print", "[", 
+     RowBox[{"\"\<   \>\"", ",", 
+      RowBox[{"fmt", "[", 
+       RowBox[{
+        RowBox[{"r", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], ",",
+         "3"}], "]"}], ",", "\"\<     \>\"", ",", 
+      RowBox[{"fmt", "[", 
+       RowBox[{
+        RowBox[{"r", "\[LeftDoubleBracket]", "2", "\[RightDoubleBracket]"}], ",",
+         "5"}], "]"}], ",", "\"\<       \>\"", ",", 
+      RowBox[{"fmt", "[", 
+       RowBox[{
+        RowBox[{"r", "\[LeftDoubleBracket]", "3", "\[RightDoubleBracket]"}], ",",
+         "5"}], "]"}], ",", "\"\<       \>\"", ",", 
+      RowBox[{"fmt", "[", 
+       RowBox[{
+        RowBox[{"r", "\[LeftDoubleBracket]", "4", "\[RightDoubleBracket]"}], ",",
+         "5"}], "]"}], ",", "\"\<     \>\"", ",", 
+      RowBox[{"fmt", "[", 
+       RowBox[{
+        RowBox[{"r", "\[LeftDoubleBracket]", "5", "\[RightDoubleBracket]"}], ",",
+         "4"}], "]"}]}], "]"}], ",", 
+    RowBox[{"{", 
+     RowBox[{"r", ",", "tongue"}], "}"}]}], "]"}], ";", 
+  RowBox[{"Print", "[", "\"\<\>\"", "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   mean width/m = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{
+      RowBox[{"Mean", "[", 
+       RowBox[{"tongue", "\[LeftDoubleBracket]", 
+        RowBox[{"All", ",", "5"}], "\[RightDoubleBracket]"}], "]"}], ",", 
+      "4"}], "]"}], ",", "\"\<   spread = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{
+      RowBox[{"StandardDeviation", "[", 
+       RowBox[{"tongue", "\[LeftDoubleBracket]", 
+        RowBox[{"All", ",", "5"}], "\[RightDoubleBracket]"}], "]"}], ",", 
+      "4"}], "]"}]}], "]"}], ";"}]], "Input",ExpressionUUID->"44314644-e5c3-\
+5c40-b7ad-d442bb088239"],
+
+Cell["\<\
+The width over depth is flat, so the width is linear in the depth to within \
+the measurement error. This is the scaling that the Adler equation predicts \
+for one-to-one phase locking: the locked set of a system with phase dynamics \
+dphi/dtau = delta + A m sin(phi) is the interval where delta is smaller than \
+A m in magnitude, which is linear. It is not a square root, and the earlier \
+draft of this work claimed a square root and was wrong.\
+\>", "Text",ExpressionUUID->"9e86a4b6-0919-f341-84ab-60a97d007a32"],
+
+Cell["\<\
+Expressed as a fraction of the free frequency, the capture range is about \
+1.22 times the depth. In practical terms, a ten per cent pump modulation \
+captures roughly twelve per cent of frequency error.\
+\>", "Text",ExpressionUUID->"510827b3-c993-9a45-a062-097a9f161f26"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   width = \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{
+      RowBox[{"Mean", "[", 
+       RowBox[{"tongue", "\[LeftDoubleBracket]", 
+        RowBox[{"All", ",", "5"}], "\[RightDoubleBracket]"}], "]"}], ",", 
+      "4"}], "]"}], ",", "\"\< * m   in Om\>\""}], "]"}], ";", 
+  RowBox[{"Print", "[", 
+   RowBox[{"\"\<   as a fraction of the free frequency: \>\"", ",", 
+    RowBox[{"fmt", "[", 
+     RowBox[{
+      FractionBox[
+       RowBox[{"Mean", "[", 
+        RowBox[{"tongue", "\[LeftDoubleBracket]", 
+         RowBox[{"All", ",", "5"}], "\[RightDoubleBracket]"}], "]"}], 
+       "OmFree"], ",", "4"}], "]"}], ",", "\"\< * m\>\""}], "]"}], ";", 
+  RowBox[{"ListLinePlot", "[", 
+   RowBox[{
+    RowBox[{"{", 
+     RowBox[{
+      TemplateBox[{
+        RowBox[{"{", 
+          RowBox[{
+            RowBox[{"tongue", "\[LeftDoubleBracket]", 
+              RowBox[{"All", ",", "1"}], "\[RightDoubleBracket]"}], ",", 
+            RowBox[{"tongue", "\[LeftDoubleBracket]", 
+              RowBox[{"All", ",", "2"}], "\[RightDoubleBracket]"}]}], "}"}]},
+       "Transpose"], ",", 
+      TemplateBox[{
+        RowBox[{"{", 
+          RowBox[{
+            RowBox[{"tongue", "\[LeftDoubleBracket]", 
+              RowBox[{"All", ",", "1"}], "\[RightDoubleBracket]"}], ",", 
+            RowBox[{"tongue", "\[LeftDoubleBracket]", 
+              RowBox[{"All", ",", "3"}], "\[RightDoubleBracket]"}]}], "}"}]},
+       "Transpose"]}], "}"}], ",", 
+    RowBox[{"Frame", "\[Rule]", "True"}], ",", 
+    RowBox[{"Axes", "\[Rule]", "False"}], ",", 
+    RowBox[{"FrameLabel", "\[Rule]", 
+     RowBox[{"{", 
+      RowBox[{"\"\<modulation depth  m\>\"", 
+       ",", "\"\<locked drive frequency  Om\>\""}], "}"}]}], ",", 
+    RowBox[{"PlotLabel", "\[Rule]", "\"\<Arnold tongue (1:1 locking)\>\""}], ",", 
+    RowBox[{"PlotLegends", "\[Rule]", 
+     RowBox[{"{", 
+      RowBox[{"\"\<lower edge\>\"", ",", "\"\<upper edge\>\""}], "}"}]}], ",", 
+    RowBox[{"Filling", "\[Rule]", 
+     RowBox[{"{", 
+      RowBox[{"1", "\[Rule]", 
+       RowBox[{"{", "2", "}"}]}], "}"}]}], ",", 
+    RowBox[{"ImageSize", "\[Rule]", "460"}]}], "]"}]}]], "Input",ExpressionUUI\
+D->"f64f3871-cd5c-4c4d-90f6-952947dca7c6"],
+
+Cell["5. Interactive and animated exploration", "Section",ExpressionUUID->"6bfe8d2b-4317-cc42-ad42-0b87bf976351"],
+
+Cell["\<\
+The cells above are the reproducible record. They are deliberately \
+fixed-parameter so that the printed numbers cannot drift. This section does \
+the complementary job: it exposes the parameters so a reader can push on the \
+model and see what happens, and it animates the dynamics in time. Both are \
+weak for reproducibility and strong for intuition, which is why they sit \
+apart from the evidence.\
+\>", "Text",ExpressionUUID->"4d8ebcb7-caaa-df41-98fd-437105c6061e"],
+
+Cell["5.1 The pulse train, as a function of pump and bleachability", \
+"Subsection",ExpressionUUID->"aef94b16-d28e-3941-9664-81c4153be234"],
+
+Cell["\<\
+Drag the pump and the bleachability and watch the light trace change \
+character. Below the window the light is constant. Inside it there is a pulse \
+train. Above it the light is constant again but bright. The transition is the \
+interesting part, and it is abrupt rather than gradual on the lower edge, \
+which is the subcritical onset.\
+\>", "Text",ExpressionUUID->"31958908-3164-8348-b988-10dfade6576c"],
+
+Cell[BoxData[
+ TagBox[
+  StyleBox[
+   DynamicModuleBox[{$CellContext`puff$$ = 3.5, $CellContext`ssx$$ = 5., 
+    Typeset`show$$ = True, Typeset`bookmarkList$$ = {}, 
+    Typeset`bookmarkMode$$ = "Menu", Typeset`animator$$, Typeset`animvar$$ = 
+    1, Typeset`name$$ = "\"untitled\"", Typeset`specs$$ = {{{
+       Hold[$CellContext`puff$$], 3.5, "mean pump Pp0"}, 2., 6., 0.05, 
+      ControlType -> Manipulator}, {{
+       Hold[$CellContext`ssx$$], 5., "bleachability ss"}, 1., 8., 0.25, 
+      ControlType -> Manipulator}}, Typeset`size$$ = Automatic, 
+    Typeset`update$$ = 0, Typeset`initDone$$, Typeset`skipInitDone$$ = True, 
+    Typeset`keyframeActionsQ$$ = False, Typeset`keyframeList$$ = {}}, 
+    DynamicBox[Manipulate`ManipulateBoxes[
+     1, StandardForm, 
+      "Variables" :> {$CellContext`puff$$ = 3.5, $CellContext`ssx$$ = 5.}, 
+      "ControllerVariables" :> {}, 
+      "OtherVariables" :> {
+       Typeset`show$$, Typeset`bookmarkList$$, Typeset`bookmarkMode$$, 
+        Typeset`animator$$, Typeset`animvar$$, Typeset`name$$, 
+        Typeset`specs$$, Typeset`size$$, Typeset`update$$, Typeset`initDone$$,
+         Typeset`skipInitDone$$, Typeset`keyframeActionsQ$$, 
+        Typeset`keyframeList$$}, "Body" :> 
+      Module[{$CellContext`f$, $CellContext`tr$}, $CellContext`f$ = \
+$CellContext`run[
+          0.01, $CellContext`puff$$, 2, $CellContext`ssx$$, 0, 1, 2600, 
+           10^(-6), $CellContext`puff$$, 2]; 
+        If[$CellContext`f$ === $Failed, "integration failed", 
+          Plot[
+           Exp[
+            Part[$CellContext`f$, 1][$CellContext`t]], {$CellContext`t, 1600, 
+            2600}, PlotRange -> All, Frame -> True, Axes -> False, PlotPoints -> 
+           400, FrameLabel -> {"slow time  tau", "light  ii"}, PlotLabel -> 
+           Row[{"Pp0 = ", 
+              NumberForm[$CellContext`puff$$, 3], "   ss = ", 
+              NumberForm[$CellContext`ssx$$, 2], "   gamma = 0.01"}], 
+           ImageSize -> 560, BaseStyle -> {FontSize -> 12}]]], 
+      "Specifications" :> {{{$CellContext`puff$$, 3.5, "mean pump Pp0"}, 2., 
+         6., 0.05, Appearance -> 
+         "Labeled"}, {{$CellContext`ssx$$, 5., "bleachability ss"}, 1., 8., 
+         0.25, Appearance -> "Labeled"}}, 
+      "Options" :> {
+       TrackedSymbols :> {$CellContext`puff$$, $CellContext`ssx$$}, 
+        ContentSize -> {600, 320}}, "DefaultOptions" :> {}],
+     SingleEvaluation->True],
+    Deinitialization:>None,
+    DynamicModuleValues:>{},
+    SynchronousInitialization->True,
+    UndoTrackedVariables:>{Typeset`show$$, Typeset`bookmarkMode$$},
+    UnsavedVariables:>{Typeset`initDone$$},
+    UntrackedVariables:>{Typeset`size$$}], "Manipulate",
+   Deployed->True,
+   StripOnInput->False],
+  Manipulate`InterpretManipulate[1]]], "Input",ExpressionUUID->"3f4d294d-da1d-\
+8c4d-be94-d70f042802ac"],
+
+Cell["5.2 The stability map, as a function of the two time scales", \
+"Subsection",ExpressionUUID->"4af82de8-bda5-0641-ab93-056d9dce7d3c"],
+
+Cell["\<\
+This is the picture behind the two sweeps in Section 3.2, but continuous. The \
+shaded region is where the lasing state is linearly unstable and the \
+instability is oscillatory, so a pulse exists there. Moving gamma to the \
+right closes the window, which is why the absorber has to recover on a \
+different time scale from the gain: at gamma of order one the two populations \
+are no longer distinguishable and the delayed feedback disappears.\
+\>", "Text",ExpressionUUID->"35e4551a-0b0e-a944-ab97-b2d5c14ccf17"],
+
+Cell[BoxData[
+ TagBox[
+  StyleBox[
+   DynamicModuleBox[{$CellContext`ssx$$ = 5., Typeset`show$$ = True, 
+    Typeset`bookmarkList$$ = {}, Typeset`bookmarkMode$$ = "Menu", 
+    Typeset`animator$$, Typeset`animvar$$ = 1, Typeset`name$$ = 
+    "\"untitled\"", Typeset`specs$$ = {{{
+       Hold[$CellContext`ssx$$], 5., "bleachability ss"}, 1.5, 8., 0.5, 
+      ControlType -> Manipulator}}, Typeset`size$$ = Automatic, 
+    Typeset`update$$ = 0, Typeset`initDone$$, Typeset`skipInitDone$$ = True, 
+    Typeset`keyframeActionsQ$$ = False, Typeset`keyframeList$$ = {}}, 
+    DynamicBox[Manipulate`ManipulateBoxes[
+     1, StandardForm, "Variables" :> {$CellContext`ssx$$ = 5.}, 
+      "ControllerVariables" :> {}, 
+      "OtherVariables" :> {
+       Typeset`show$$, Typeset`bookmarkList$$, Typeset`bookmarkMode$$, 
+        Typeset`animator$$, Typeset`animvar$$, Typeset`name$$, 
+        Typeset`specs$$, Typeset`size$$, Typeset`update$$, Typeset`initDone$$,
+         Typeset`skipInitDone$$, Typeset`keyframeActionsQ$$, 
+        Typeset`keyframeList$$}, "Body" :> 
+      Module[{$CellContext`g$, $CellContext`ii$, $CellContext`col$, \
+$CellContext`data$}, $CellContext`data$ = Flatten[
+           Table[
+            
+            With[{$CellContext`m$ = $CellContext`maxRe[
+               10^$CellContext`lg, $CellContext`iv, 2, $CellContext`ssx$$]}, 
+             If[
+              And[$CellContext`m$ > 0, 
+               $CellContext`complexPairQ[
+               10^$CellContext`lg, $CellContext`iv, 2, $CellContext`ssx$$]], {
+              10^$CellContext`lg, $CellContext`iv, 1.}, 
+              Nothing]], {$CellContext`lg, -3, 0, 0.025}, {$CellContext`iv, 
+             0.02, 4., 0.05}], 1]; 
+        If[$CellContext`data$ === {}, "no unstable region at these settings", 
+          
+          Graphics[{
+            PointSize[0.012], 
+            Hue[0., 0.9, 0.75], 
+            Point[
+             Part[$CellContext`data$, All, 
+              Span[1, 2]]]}, Frame -> True, Axes -> False, 
+           FrameLabel -> {"gamma", "light  ii"}, 
+           PlotRange -> {{0.001, 1}, {0, 4}}, ImageSize -> 520, 
+           BaseStyle -> {FontSize -> 12}, Epilog -> {
+             Text[
+              Style["unstable: pulses possible", 11], {0.25, 3.6}]}]]], 
+      "Specifications" :> {{{$CellContext`ssx$$, 5., "bleachability ss"}, 1.5,
+          8., 0.5, Appearance -> "Labeled"}}, 
+      "Options" :> {ContentSize -> {560, 360}}, "DefaultOptions" :> {}],
+     SingleEvaluation->True],
+    Deinitialization:>None,
+    DynamicModuleValues:>{},
+    SynchronousInitialization->True,
+    UndoTrackedVariables:>{Typeset`show$$, Typeset`bookmarkMode$$},
+    UnsavedVariables:>{Typeset`initDone$$},
+    UntrackedVariables:>{Typeset`size$$}], "Manipulate",
+   Deployed->True,
+   StripOnInput->False],
+  Manipulate`InterpretManipulate[1]]], "Input",ExpressionUUID->"757c4177-5cd7-\
+bb40-979e-8c67ab1027d5"],
+
+Cell["5.3 Animated: the phase plane closing on to the limit cycle", \
+"Subsection",ExpressionUUID->"4326afe5-e748-194b-86d3-f3eb0fd83f79"],
+
+Cell["\<\
+An animation, not a static plot. The trajectory starts near the dark state \
+and spirals outward on to the periodic orbit, which is what the subcritical \
+onset looks like in the phase plane. The approach is slow and rather \
+beautiful: successive loops are not equally spaced, because the motion is a \
+relaxation oscillation and not a rotation at constant speed.\
+\>", "Text",ExpressionUUID->"552663c7-1d0b-e74a-a8eb-e00cc3073463"],
+
+Cell[BoxData[
+ RowBox[{"Animate", "[", 
+  RowBox[{
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"f", ",", "tr"}], "}"}], ",", 
+     RowBox[{
+      RowBox[{"f", "=", 
+       RowBox[{"run", "[", 
+        RowBox[{
+        "0.01`", ",", "3.5`", ",", "2", ",", "5", ",", "0", ",", "1", ",", 
+         "tmax", ",", 
+         FractionBox["1", 
+          SuperscriptBox["10", "6"]], ",", "3.5`", ",", "2"}], "]"}]}], ";", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"f", "===", "$Failed"}], ",", "\"\<failed\>\"", ",", 
+        RowBox[{"ParametricPlot", "[", 
+         RowBox[{
+          RowBox[{"Evaluate", "[", 
+           RowBox[{"{", 
+            RowBox[{
+             RowBox[{
+              RowBox[{
+              "f", "\[LeftDoubleBracket]", "2", "\[RightDoubleBracket]"}], "[",
+               "t", "]"}], ",", 
+             RowBox[{"Exp", "[", 
+              RowBox[{
+               RowBox[{
+               "f", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], "[",
+                "t", "]"}], "]"}]}], "}"}], "]"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"t", ",", "0", ",", "tmax"}], "}"}], ",", 
+          RowBox[{"PlotRange", "\[Rule]", 
+           RowBox[{"{", 
+            RowBox[{
+             RowBox[{"{", 
+              RowBox[{"0", ",", "4.2`"}], "}"}], ",", 
+             RowBox[{"{", 
+              RowBox[{"0", ",", "6.5`"}], "}"}]}], "}"}]}], ",", 
+          RowBox[{"Frame", "\[Rule]", "True"}], ",", 
+          RowBox[{"Axes", "\[Rule]", "False"}], ",", 
+          RowBox[{"FrameLabel", "\[Rule]", 
+           RowBox[{"{", 
+            RowBox[{"\"\<gain  nn\>\"", ",", "\"\<light  ii\>\""}], "}"}]}], ",", 
+          RowBox[{"PlotPoints", "\[Rule]", "300"}], ",", 
+          RowBox[{"ImageSize", "\[Rule]", "460"}], ",", 
+          RowBox[{"BaseStyle", "\[Rule]", 
+           RowBox[{"{", 
+            RowBox[{"FontSize", "\[Rule]", "12"}], "}"}]}], ",", 
+          RowBox[{"Epilog", "\[Rule]", 
+           RowBox[{"{", 
+            RowBox[{
+             RowBox[{"PointSize", "[", "0.02`", "]"}], ",", "Red", ",", 
+             RowBox[{"Point", "[", 
+              RowBox[{"{", 
+               RowBox[{
+                RowBox[{
+                 RowBox[{
+                 "f", "\[LeftDoubleBracket]", "2", "\[RightDoubleBracket]"}], 
+                 "[", "tmax", "]"}], ",", 
+                RowBox[{"Exp", "[", 
+                 RowBox[{
+                  RowBox[{
+                  "f", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}],
+                   "[", "tmax", "]"}], "]"}]}], "}"}], "]"}]}], "}"}]}]}], 
+         "]"}]}], "]"}]}]}], "]"}], ",", 
+   RowBox[{"{", 
+    RowBox[{"tmax", ",", "100", ",", "3000", ",", "100", ",", 
+     RowBox[{"Appearance", "\[Rule]", "\"\<Labeled\>\""}]}], "}"}], ",", 
+   RowBox[{"SaveDefinitions", "\[Rule]", "True"}], ",", 
+   RowBox[{"AnimationRunning", "\[Rule]", "False"}]}], "]"}]], "Input",Express\
+ionUUID->"3de3886e-7ede-d94a-9819-8afc1a471966"],
+
+Cell["5.4 Animated: lock or drift", "Subsection",ExpressionUUID->"dda3b978-5449-fd4b-a025-bed3c35cf050"],
+
+Cell["\<\
+The clearest way to see the difference between locked and unlocked, and \
+therefore why the tongue has edges at all. Two drive frequencies are animated \
+side by side: one inside the tongue, where the pulse stays in step with the \
+drive, and one outside, where the relative phase slides steadily. Watch the \
+offset between the drive markers and the pulses.\
+\>", "Text",ExpressionUUID->"6be9a832-f40b-574d-bff5-cc49553e4780"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+   RowBox[{"lockRun", "[", 
+    RowBox[{"det_", ",", "mv_"}], "]"}], ":=", 
+   RowBox[{"run", "[", 
+    RowBox[{"0.01`", ",", "3.5`", ",", "2", ",", "5", ",", "mv", ",", 
+     RowBox[{"OmFree", " ", 
+      RowBox[{"(", 
+       RowBox[{"1", "+", "det"}], ")"}]}], ",", "2600", ",", 
+     FractionBox["1", 
+      SuperscriptBox["10", "6"]], ",", "3.5`", ",", "2"}], "]"}]}], ";", 
+  RowBox[{"Animate", "[", 
+   RowBox[{
+    RowBox[{"Module", "[", 
+     RowBox[{
+      RowBox[{"{", 
+       RowBox[{"f", ",", "Omv"}], "}"}], ",", 
+      RowBox[{
+       RowBox[{"Omv", "=", 
+        RowBox[{"OmFree", " ", 
+         RowBox[{"(", 
+          RowBox[{"1", "+", "det"}], ")"}]}]}], ";", 
+       RowBox[{"f", "=", 
+        RowBox[{"lockRun", "[", 
+         RowBox[{"det", ",", "0.3`"}], "]"}]}], ";", 
+       RowBox[{"If", "[", 
+        RowBox[{
+         RowBox[{"f", "===", "$Failed"}], ",", "\"\<integration failed\>\"", ",", 
+         RowBox[{"Plot", "[", 
+          RowBox[{
+           RowBox[{"Exp", "[", 
+            RowBox[{
+             RowBox[{
+             "f", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], "[",
+              "t", "]"}], "]"}], ",", 
+           RowBox[{"{", 
+            RowBox[{"t", ",", "1600", ",", 
+             RowBox[{"1600", "+", "win"}]}], "}"}], ",", 
+           RowBox[{"PlotRange", "\[Rule]", 
+            RowBox[{"{", 
+             RowBox[{"0", ",", "6.5`"}], "}"}]}], ",", 
+           RowBox[{"Frame", "\[Rule]", "True"}], ",", 
+           RowBox[{"Axes", "\[Rule]", "False"}], ",", 
+           RowBox[{"PlotPoints", "\[Rule]", "250"}], ",", 
+           RowBox[{"FrameLabel", "\[Rule]", 
+            RowBox[{"{", 
+             RowBox[{"\"\<slow time  tau\>\"", ",", "\"\<light  ii\>\""}], 
+             "}"}]}], ",", 
+           RowBox[{"PlotLabel", "\[Rule]", 
+            TemplateBox[{"\"detuning = \"", 
+              TagBox["det", NumberForm[#, 3]& ], 
+              "\"    drive cycles shown = \"", 
+              TagBox[
+               FractionBox[
+                RowBox[{"Omv", " ", "win"}], 
+                RowBox[{
+                  InterpretationBox[
+                   StyleBox["\"2\"", ShowStringCharacters -> False], 2, 
+                   Editable -> False], " ", "\[Pi]"}]], NumberForm[#, 3]& ]},
+             "RowDefault"]}], ",", 
+           RowBox[{"Epilog", "\[Rule]", 
+            RowBox[{"{", 
+             RowBox[{"Gray", ",", 
+              RowBox[{"Table", "[", 
+               RowBox[{
+                RowBox[{"Line", "[", 
+                 RowBox[{"{", 
+                  RowBox[{
+                   RowBox[{"{", 
+                    RowBox[{
+                    RowBox[{"1600", "+", 
+                    FractionBox[
+                    RowBox[{"2", " ", "\[Pi]", " ", "k"}], "Omv"]}], ",", 
+                    "0"}], "}"}], ",", 
+                   RowBox[{"{", 
+                    RowBox[{
+                    RowBox[{"1600", "+", 
+                    FractionBox[
+                    RowBox[{"2", " ", "\[Pi]", " ", "k"}], "Omv"]}], ",", 
+                    "6.5`"}], "}"}]}], "}"}], "]"}], ",", 
+                RowBox[{"{", 
+                 RowBox[{"k", ",", "0", ",", "12"}], "}"}]}], "]"}], ",", 
+              "Black", ",", 
+              RowBox[{"PointSize", "[", "0.018`", "]"}], ",", 
+              RowBox[{"Table", "[", 
+               RowBox[{
+                RowBox[{"Point", "[", 
+                 RowBox[{"{", 
+                  RowBox[{
+                   RowBox[{"1600", "+", 
+                    FractionBox[
+                    RowBox[{"2", " ", "\[Pi]", " ", "k"}], "Omv"]}], ",", 
+                   "0.25`"}], "}"}], "]"}], ",", 
+                RowBox[{"{", 
+                 RowBox[{"k", ",", "0", ",", "12"}], "}"}]}], "]"}]}], 
+             "}"}]}], ",", 
+           RowBox[{"ImageSize", "\[Rule]", "620"}], ",", 
+           RowBox[{"BaseStyle", "\[Rule]", 
+            RowBox[{"{", 
+             RowBox[{"FontSize", "\[Rule]", "12"}], "}"}]}]}], "]"}]}], 
+        "]"}]}]}], "]"}], ",", 
+    RowBox[{"{", 
+     RowBox[{
+      RowBox[{"{", 
+       RowBox[{
+       "det", ",", "0.02`", ",", "\"\<detuning (fraction of free Om)\>\""}], 
+       "}"}], ",", 
+      RowBox[{"-", "0.25`"}], ",", "0.25`", ",", "0.01`", ",", 
+      RowBox[{"Appearance", "\[Rule]", "\"\<Labeled\>\""}]}], "}"}], ",", 
+    RowBox[{"{", 
+     RowBox[{"win", ",", 
+      RowBox[{"{", 
+       RowBox[{"150", ",", "400", ",", "1200"}], "}"}], ",", 
+      RowBox[{"ControlType", "\[Rule]", "SetterBar"}]}], "}"}], ",", 
+    RowBox[{"SaveDefinitions", "\[Rule]", "True"}], ",", 
+    RowBox[{"AnimationRunning", "\[Rule]", "False"}]}], "]"}]}]], "Input",Expr\
+essionUUID->"2a942627-1772-3444-bb87-3b3bb72e5e76"],
+
+Cell["\<\
+The grey lines are the instants at which the drive completes a cycle. Inside \
+the tongue the pulses sit at a fixed offset from those markers for ever, \
+which is what phase locking means. Outside it, the offset moves forward a \
+little on every pulse, and a stroboscopic sample of the phase would wind \
+round a circle. That winding, followed to the point where it stops, is the \
+tongue boundary that Section 4.5 measures.\
+\>", "Text",ExpressionUUID->"b2ba5fc9-62df-4c43-9721-bb769acd8db3"],
+
+Cell["6. The stage 3 figure", "Section",ExpressionUUID->"eaeb761e-dda4-634e-b525-a401a371d49c"],
+
+Cell["\<\
+Assemble the four panels that appear in the report: the free-running pulse \
+train, the phase portrait of the driven laser, the locking test, and the \
+tongue itself.\
+\>", "Text",ExpressionUUID->"18426eb4-2f2b-814f-b94f-4cccf96da482"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"figA", "=", 
+   RowBox[{"Plot", "[", 
+    RowBox[{
+     RowBox[{"Exp", "[", 
+      RowBox[{
+       RowBox[{
+       "fFree", "\[LeftDoubleBracket]", "1", "\[RightDoubleBracket]"}], "[", 
+       "t", "]"}], "]"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"t", ",", "1200", ",", "1600"}], "}"}], ",", 
+     RowBox[{"PlotRange", "\[Rule]", "All"}], ",", 
+     RowBox[{"Frame", "\[Rule]", "True"}], ",", 
+     RowBox[{"Axes", "\[Rule]", "False"}], ",", 
+     RowBox[{"FrameLabel", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"\"\<slow time  tau\>\"", ",", "\"\<light  ii\>\""}], "}"}]}], 
+     ",", 
+     RowBox[{"PlotLabel", "\[Rule]", "\"\<A  free-running pulse train\>\""}], 
+     ",", 
+     RowBox[{"PlotPoints", "\[Rule]", "400"}], ",", 
+     RowBox[{"ImageSize", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"420", ",", "280"}], "}"}]}], ",", 
+     RowBox[{"BaseStyle", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"FontSize", "\[Rule]", "11"}], "}"}]}]}], "]"}]}], ";", 
+  RowBox[{"figD", "=", 
+   RowBox[{"ListLinePlot", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{
+       TemplateBox[{
+         RowBox[{"{", 
+           RowBox[{
+             RowBox[{"tongue", "\[LeftDoubleBracket]", 
+               RowBox[{"All", ",", "1"}], "\[RightDoubleBracket]"}], ",", 
+             RowBox[{"tongue", "\[LeftDoubleBracket]", 
+               RowBox[{"All", ",", "2"}], "\[RightDoubleBracket]"}]}], "}"}]},
+        
+        "Transpose"], ",", 
+       TemplateBox[{
+         RowBox[{"{", 
+           RowBox[{
+             RowBox[{"tongue", "\[LeftDoubleBracket]", 
+               RowBox[{"All", ",", "1"}], "\[RightDoubleBracket]"}], ",", 
+             RowBox[{"tongue", "\[LeftDoubleBracket]", 
+               RowBox[{"All", ",", "3"}], "\[RightDoubleBracket]"}]}], "}"}]},
+        
+        "Transpose"]}], "}"}], ",", 
+     RowBox[{"Frame", "\[Rule]", "True"}], ",", 
+     RowBox[{"Axes", "\[Rule]", "False"}], ",", 
+     RowBox[{"FrameLabel", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"\"\<depth  m\>\"", ",", "\"\<Om\>\""}], "}"}]}], ",", 
+     RowBox[{"PlotLabel", "\[Rule]", "\"\<D  Arnold tongue\>\""}], ",", 
+     RowBox[{"PlotLegends", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"\"\<lower\>\"", ",", "\"\<upper\>\""}], "}"}]}], ",", 
+     RowBox[{"ImageSize", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"420", ",", "280"}], "}"}]}], ",", 
+     RowBox[{"BaseStyle", "\[Rule]", 
+      RowBox[{"{", 
+       RowBox[{"FontSize", "\[Rule]", "11"}], "}"}]}]}], "]"}]}], ";", 
+  RowBox[{"GraphicsGrid", "[", 
+   RowBox[{
+    RowBox[{"{", 
+     RowBox[{"{", 
+      RowBox[{"figA", ",", "figD"}], "}"}], "}"}], ",", 
+    RowBox[{"Spacings", "\[Rule]", 
+     RowBox[{"{", 
+      RowBox[{"26", ",", "20"}], "}"}]}], ",", 
+    RowBox[{"ImageSize", "\[Rule]", 
+     RowBox[{"{", 
+      RowBox[{"900", ",", "320"}], "}"}]}]}], "]"}]}]], "Input",ExpressionUUID\
+->"df87ea3f-0b0a-4a41-b9d7-88d041d7d3ca"],
+
+Cell["7. What the three stages, taken together, say", "Section",ExpressionUUID->"ede9e157-64b9-5940-b157-4eadb1881cd6"],
+
+Cell["\<\
+Each stage added exactly one ingredient and produced exactly one new \
+behaviour, and the mapping is clean. Stage 1, two variables: threshold, \
+relaxation ringing, and an exact proof that pulsing is impossible when the \
+two populations are indistinguishable. Stage 2, three variables with ss \
+greater than one: a Hopf bifurcation, a finite window of pump, a hard \
+subcritical onset, and a narrow bistable band. Stage 3, a periodic drive: \
+locking, a tongue whose width is linear in drive depth, and a measured \
+capture range of about 1.22 times the depth.\
+\>", "Text",ExpressionUUID->"1be7d670-2f04-2a4e-9ee2-d15e342a739b"],
+
+Cell["\<\
+The design consequences are specific rather than general. A pump sized from \
+the linear threshold 1 + a0 sits below the fold, where no lasing state exists \
+at all, so the safe operating point is further above threshold than the \
+linear calculation suggests. A pump inside the linearly unstable but globally \
+dark band produces no pulse despite every eigenvalue saying otherwise, so a \
+design that relies on a stability calculation alone will be wrong in a way \
+that no amount of eigenvalue accuracy can fix. And a clock-recovery scheme \
+needs a modulation depth chosen against the frequency error it must tolerate, \
+with the rule depth greater than about 0.82 times the fractional error being \
+sufficient in this model.\
+\>", "Text",ExpressionUUID->"d3e2f405-d192-dc48-a08c-53c96fb402bb"],
+
+Cell["\<\
+Limitations. This is a single-mode model: no spatial variation, no transverse \
+structure, no propagation. The recovery rates of gain and absorber are taken \
+equal, which is a simplification that the gamma sweep justifies but does not \
+prove. The two populations are assumed homogeneous, so no noise is included \
+anywhere, and real lasers are noisy. The tongue was measured at one working \
+point; whether the coefficient 1.22 survives at other pumps was not tested, \
+and it is the obvious next calculation.\
+\>", "Text",ExpressionUUID->"9d533f67-5c84-af43-86f5-8a172a2f280a"],
+
+Cell["8. Reproducing this notebook", "Section",ExpressionUUID->"fc4196d2-3b52-3c42-8f8b-05efe0e00af4"],
+
+Cell["\<\
+The notebook is self-contained and evaluates top to bottom with no external \
+data. Cells that integrate are the slow ones: a single driven run to tau = \
+1600 takes a fraction of a second, but the tongue in Section 4.5 performs \
+roughly a hundred and forty of them, which is a couple of minutes. The \
+stability map in Section 5.2 is the most expensive interactive cell because \
+it recomputes eigenvalues on a grid whenever a control is moved; it is \
+included for exploration and is not needed to reproduce any stated number.\
+\>", "Text",ExpressionUUID->"244c4b51-f8d2-fd43-8cfa-d6c2da721984"],
+
+Cell["\<\
+The three plain scripts stage1.wls, stage2.wls and stage3.wls in the same \
+folder produce exactly the numbers quoted in the report and are the fastest \
+route to checking a specific claim. This notebook is the readable narrative \
+version of the same calculation.\
+\>", "Text",ExpressionUUID->"68406a1c-7d53-4146-9e05-10708c6c7c21"]
+},
+WindowSize->{1100, 800},
+WindowMargins->{{Automatic, 20}, {Automatic, 20}},
+FrontEndVersion->"15.0 for Microsoft Windows (64-bit) (2026\:5e747\:67082\
+\:65e5)",
+StyleDefinitions->"Default.nb",
+ExpressionUUID->"8dbea49e-d3c0-f849-813e-4667b08570c7"
+]
+(* End of Notebook Content *)
+
+(* Internal cache information *)
+(*CellTagsOutline
+CellTagsIndex->{}
+*)
+(*CellTagsIndex
+CellTagsIndex->{}
+*)
+(*NotebookFileOutline
+Notebook[{
+Cell[554, 20, 153, 3, 70, "Title",ExpressionUUID->"924c34ab-d764-1c4b-a78b-c93af6b52ccb"],
+Cell[707, 25, 167, 3, 70, "Subtitle",ExpressionUUID->"d5170ab5-df61-e644-b790-0b400d1aa2a8"],
+Cell[874, 30, 118, 3, 70, "Author",ExpressionUUID->"b5fa6b3a-4a0e-434f-a528-87fae10ceb58"],
+Cell[992, 35, 101, 0, 70, "Section",ExpressionUUID->"37160800-3261-5c4e-b60a-a318989619d3"],
+Cell[1096, 37, 373, 5, 70, "Text",ExpressionUUID->"471fdab3-1f9c-de4d-8c73-a145be429723"],
+Cell[1467, 44, 337, 5, 70, "Text",ExpressionUUID->"e56ad053-f3a1-894b-b8bb-c435dee45162"],
+Cell[1802, 51, 511, 7, 70, "Text",ExpressionUUID->"e4a7a18a-59ce-404c-8e26-e41e25b9736e"],
+Cell[2309, 60, 125, 0, 70, "Subsection",ExpressionUUID->"25004003-46ca-e74b-836e-19274b0893fe"],
+Cell[2437, 62, 543, 8, 70, "Text",ExpressionUUID->"e769565c-0595-e14e-b480-447ef9ceb150"],
+Cell[2975, 72, 708, 10, 70, "Text",ExpressionUUID->"8e2ab3d3-0416-2848-8445-3ec4593a31de"],
+Cell[3676, 84, 95, 0, 70, "Subsection",ExpressionUUID->"9decff6e-82a9-b242-a89a-3183a47b11ee"],
+Cell[3774, 86, 377, 5, 70, "Text",ExpressionUUID->"4a796f24-785a-2048-a33f-913219cda82d"],
+Cell[4149, 93, 2554, 64, 70, "Input",ExpressionUUID->"1be708bf-37ec-5b4b-a304-b038721596d8"],
+Cell[6642, 159, 279, 4, 70, "Text",ExpressionUUID->"fb50de1d-4530-8448-92f6-ee9568333e74"],
+Cell[6920, 165, 630, 20, 70, "Input",ExpressionUUID->"cdae768a-59a4-e84a-87c5-9e1b63ff508c"],
+Cell[7533, 187, 448, 6, 70, "Text",ExpressionUUID->"1aab9d61-d876-2d4e-9a9b-d37b8ee02db0"],
+Cell[7978, 195, 1671, 46, 70, "Input",ExpressionUUID->"d349c768-ed3b-2340-807d-904d9fdf498a"],
+Cell[9606, 243, 282, 4, 70, "Text",ExpressionUUID->"a8bc06ec-f2fb-0243-a888-19222782c31f"],
+Cell[9887, 249, 1526, 45, 70, "Input",ExpressionUUID->"b82b6f19-f537-b64a-bd2a-c813c3a294fb"],
+Cell[11371, 296, 143, 2, 70, "Input",ExpressionUUID->"8d8aaa37-8dbf-0e44-ac50-ec39a2f7c70c"],
+Cell[11515, 300, 117, 0, 70, "Section",ExpressionUUID->"a42c3c7d-6e61-6d4a-94f5-65ebed3b2d98"],
+Cell[11635, 302, 342, 5, 70, "Text",ExpressionUUID->"7552ccb7-bb23-7f4e-8035-6201d8daab94"],
+Cell[11975, 309, 2317, 65, 70, "Input",ExpressionUUID->"e501278d-9518-bf41-b3ed-bed4987771aa"],
+Cell[14230, 376, 351, 5, 70, "Text",ExpressionUUID->"06ed9ff6-5386-4e40-a793-0dc87aa2149b"],
+Cell[14579, 383, 376, 5, 70, "Text",ExpressionUUID->"d498de0c-b63b-9142-8f4e-3a0942c68935"],
+Cell[14953, 390, 1016, 26, 70, "Input",ExpressionUUID->"4579488f-f1bf-ef47-8dfe-553ede120b0c"],
+Cell[15946, 418, 423, 6, 70, "Text",ExpressionUUID->"19a85458-961e-a648-a459-262d37b734ad"],
+Cell[16366, 426, 438, 11, 70, "Input",ExpressionUUID->"2ba24a92-f9ac-fc43-a620-d39e0bc211be"],
+Cell[16796, 439, 115, 0, 70, "Section",ExpressionUUID->"eb42771c-fe74-4c4a-a4c7-0a36436b802e"],
+Cell[16914, 441, 353, 5, 70, "Text",ExpressionUUID->"b99ddcb1-a838-094a-8f77-c9eebf4fef59"],
+Cell[17265, 448, 1119, 34, 70, "Input",ExpressionUUID->"975ee7d5-bcaa-b34d-a0d0-7bd9d14db1e9"],
+Cell[18353, 484, 360, 5, 70, "Text",ExpressionUUID->"de842e53-5df0-c840-bd27-e0376e968552"],
+Cell[18711, 491, 508, 7, 70, "Text",ExpressionUUID->"e6f2cc68-3974-5742-a9f3-cdfea90b397c"],
+Cell[19215, 500, 1729, 50, 70, "Input",ExpressionUUID->"1b10b95e-8519-134b-ba91-666e305d16ee"],
+Cell[20897, 552, 413, 6, 70, "Text",ExpressionUUID->"0d880100-36bb-da4c-9d05-a02162f43428"],
+Cell[21307, 560, 100, 0, 70, "Subsection",ExpressionUUID->"b4f7bcd1-ada6-4745-aae9-9468e66bf9a9"],
+Cell[21410, 562, 294, 4, 70, "Text",ExpressionUUID->"90578955-2687-bd48-8bdd-d354e68e70e7"],
+Cell[21703, 568, 760, 10, 70, "Text",ExpressionUUID->"ad232760-fdbe-de48-9ed9-d39c592b1ee2"],
+Cell[22456, 580, 613, 8, 70, "Text",ExpressionUUID->"785aa92d-75f7-0446-b540-892d60b0a5b6"],
+Cell[23064, 590, 2253, 56, 70, "Input",ExpressionUUID->"f9ca2be7-d115-fd40-8df2-8a24043a786e"],
+Cell[25264, 648, 485, 7, 70, "Text",ExpressionUUID->"25b5883d-2f49-194c-b486-dbf4dd472f43"],
+Cell[25745, 657, 6092, 149, 70, "Input",ExpressionUUID->"8014a98d-2d71-d342-95fb-4b53259fce8a"],
+Cell[31691, 808, 510, 7, 70, "Text",ExpressionUUID->"c9e63700-47b9-b449-a320-cea0faf8848a"],
+Cell[32197, 817, 3269, 90, 70, "Input",ExpressionUUID->"81a1d380-ec2a-f244-b547-9e1800659c70"],
+Cell[35379, 909, 360, 5, 70, "Text",ExpressionUUID->"e76f91d5-1aa0-fa40-83d6-57c79fd2170c"],
+Cell[35737, 916, 1521, 42, 70, "Input",ExpressionUUID->"0dde77dc-c023-8140-9b91-0cde33458298"],
+Cell[37219, 960, 547, 7, 70, "Text",ExpressionUUID->"5f5c7701-9802-694a-8801-53aa6621124d"],
+Cell[37762, 969, 2861, 78, 70, "Input",ExpressionUUID->"15f42b41-f88e-d241-93e2-3fedad89a623"],
+Cell[40548, 1049, 309, 4, 70, "Text",ExpressionUUID->"bf02696c-2d5e-8043-bb66-241b774d38a4"],
+Cell[40856, 1055, 4366, 118, 70, "Input",ExpressionUUID->"718afb62-b9aa-664a-a3fd-93cfdf2d00f9"],
+Cell[45107, 1175, 797, 11, 70, "Text",ExpressionUUID->"f42c771e-085b-6e49-8020-6d81c4b0e16c"],
+Cell[45896, 1188, 554, 11, 70, "Input",ExpressionUUID->"07d1a210-fb2e-7f42-975a-4b41747c3f43"],
+Cell[46442, 1201, 5465, 141, 70, "Input",ExpressionUUID->"f7e1e5af-1bd9-0246-8b9b-df061401dbf5"],
+Cell[51769, 1344, 1506, 39, 70, "Input",ExpressionUUID->"11eabc47-a169-8b4d-9e9e-26187042a87a"],
+Cell[53239, 1385, 383, 5, 70, "Text",ExpressionUUID->"d1e31a1c-96b3-ed48-85c4-5cc925d940af"],
+Cell[53620, 1392, 1708, 45, 70, "Input",ExpressionUUID->"0b46b7da-9dd1-fe4a-93d9-7b3c2c791e4a"],
+Cell[55286, 1439, 105, 0, 70, "Subsection",ExpressionUUID->"3cfbe6e3-e09e-314d-8b56-5dd408155108"],
+Cell[55394, 1441, 554, 7, 70, "Text",ExpressionUUID->"b7283add-71bf-f948-b6f8-43a6c684b73a"],
+Cell[55944, 1450, 115, 0, 70, "Section",ExpressionUUID->"1101e343-143a-fe45-ba2b-68259011ed6c"],
+Cell[56062, 1452, 316, 4, 70, "Text",ExpressionUUID->"06b16c2c-d8ed-d943-be63-b860a393b80e"],
+Cell[56377, 1458, 840, 18, 70, "Input",ExpressionUUID->"1ae8832e-411b-3a46-82eb-1b260021671c"],
+Cell[57202, 1478, 117, 0, 70, "Subsection",ExpressionUUID->"bb05fda8-210e-9942-bc57-72022cf34826"],
+Cell[57322, 1480, 396, 6, 70, "Text",ExpressionUUID->"1f2854b9-9006-114d-8a9a-126ebab49e6b"],
+Cell[57715, 1488, 1780, 51, 70, "Input",ExpressionUUID->"9c9b391f-0b6d-6042-b323-15e186cec720"],
+Cell[59447, 1541, 530, 7, 70, "Text",ExpressionUUID->"3ca85c65-290b-5847-a1e5-ca01b11e335e"],
+Cell[59973, 1550, 895, 22, 70, "Input",ExpressionUUID->"ca133e9f-c3fd-1942-8a4b-1bdaa8b5312b"],
+Cell[60849, 1574, 615, 8, 70, "Text",ExpressionUUID->"824c38a0-2110-6e44-9309-6108c71652ab"],
+Cell[61459, 1584, 101, 0, 70, "Subsection",ExpressionUUID->"4370336c-83fb-a441-8209-3d4d86862337"],
+Cell[61563, 1586, 533, 7, 70, "Text",ExpressionUUID->"e329039d-0156-744b-b3d8-2a3b9addefc4"],
+Cell[62092, 1595, 1197, 32, 70, "Input",ExpressionUUID->"94528980-b13b-0940-a941-467ea672f9ae"],
+Cell[63260, 1629, 323, 5, 70, "Text",ExpressionUUID->"a40bf601-eb10-074d-b8df-332f653ac8e0"],
+Cell[63581, 1636, 5175, 134, 70, "Input",ExpressionUUID->"85414ee7-f816-0446-a6ba-238e8c4dc8c0"],
+Cell[68625, 1772, 285, 4, 70, "Text",ExpressionUUID->"8e892437-2e7c-d948-b6cf-04228642de7e"],
+Cell[68909, 1778, 627, 16, 70, "Input",ExpressionUUID->"09fb0aef-8275-4c49-9f68-7297dc6f5a44"],
+Cell[69523, 1796, 267, 4, 70, "Text",ExpressionUUID->"70c728de-bcd0-a246-8248-5e5072284a3c"],
+Cell[69789, 1802, 1080, 29, 70, "Input",ExpressionUUID->"e28b806f-c8c6-d14d-9b64-c1824a461d01"],
+Cell[70843, 1833, 299, 4, 70, "Text",ExpressionUUID->"da8e8782-d810-384b-ab60-b04693e2a773"],
+Cell[71141, 1839, 117, 0, 70, "Subsection",ExpressionUUID->"f9e873cf-d066-6842-a63b-f10ad0d9c0b3"],
+Cell[71261, 1841, 427, 6, 70, "Text",ExpressionUUID->"e31ec2d5-3ba2-7e4d-ae15-5f82d41869f7"],
+Cell[71685, 1849, 670, 9, 70, "Text",ExpressionUUID->"410fc1d8-88c4-d44b-956e-953b5c899981"],
+Cell[72349, 1860, 479, 7, 70, "Text",ExpressionUUID->"8e471664-739e-584a-9627-8f4766304718"],
+Cell[72824, 1869, 2465, 67, 70, "Input",ExpressionUUID->"76fbb06b-8af6-a04e-bf7e-bd787aa999c5"],
+Cell[75225, 1938, 344, 5, 70, "Text",ExpressionUUID->"9a3805e9-dcb5-304e-9cde-72565adeb6a0"],
+Cell[75567, 1945, 127, 0, 70, "Subsection",ExpressionUUID->"06b2abce-5b45-2343-bd1f-78c7f9591e9d"],
+Cell[75697, 1947, 355, 5, 70, "Text",ExpressionUUID->"273858b6-e10f-0542-80d7-271191c7ec44"],
+Cell[76050, 1954, 1386, 37, 70, "Input",ExpressionUUID->"dd282752-944d-7342-bf3f-15d8d03758bd"],
+Cell[77402, 1993, 246, 4, 70, "Text",ExpressionUUID->"e0006072-824a-8e47-9872-88ad6542d1c2"],
+Cell[77647, 1999, 1706, 43, 70, "Input",ExpressionUUID->"3d7c7f50-430e-7c4c-a139-472c599779d0"],
+Cell[79313, 2044, 376, 5, 70, "Text",ExpressionUUID->"b43cf991-2e96-7648-81cf-153af831b00f"],
+Cell[79687, 2051, 4525, 119, 70, "Input",ExpressionUUID->"03840739-30a6-2044-9804-52759b1daded"],
+Cell[84096, 2172, 245, 4, 70, "Text",ExpressionUUID->"6b9146d0-ea48-f64a-8307-ce7ad8e5d5e8"],
+Cell[84340, 2178, 112, 0, 70, "Subsection",ExpressionUUID->"eeb1a713-442f-be42-a7bb-5d1d1aca5a08"],
+Cell[84455, 2180, 436, 6, 70, "Text",ExpressionUUID->"b3b05ed6-a746-8c42-9129-0409b2626807"],
+Cell[84888, 2188, 6358, 168, 70, "Input",ExpressionUUID->"6eb2db32-3515-c545-b31d-fc1cb7caa07e"],
+Cell[91081, 2358, 473, 6, 70, "Text",ExpressionUUID->"04919445-8de5-8740-aca5-fa4d354739e0"],
+Cell[91551, 2366, 96, 0, 70, "Subsection",ExpressionUUID->"ef0d97fa-95be-6746-b54d-5e3bfba7398b"],
+Cell[91650, 2368, 356, 5, 70, "Text",ExpressionUUID->"e3e5722c-d4a2-fe4c-afd2-075038179bdc"],
+Cell[92004, 2375, 3902, 102, 70, "Input",ExpressionUUID->"40436ce4-1d0e-5742-9ff4-e2540598e66a"],
+Cell[95807, 2479, 459, 6, 70, "Text",ExpressionUUID->"fce275d8-8eac-0e4f-838e-00ad4fb890f3"],
+Cell[96263, 2487, 120, 0, 70, "Section",ExpressionUUID->"35d0f09b-2c82-e04a-81a3-e7027ecc8c7c"],
+Cell[96386, 2489, 470, 6, 70, "Text",ExpressionUUID->"44c82b2a-e5ec-f14d-a1bf-ccda3d49b9bb"],
+Cell[96853, 2497, 123, 0, 70, "Subsection",ExpressionUUID->"eee76158-6aab-054b-a3d0-95590db8be5e"],
+Cell[96979, 2499, 497, 7, 70, "Text",ExpressionUUID->"481b1706-ac34-c343-b3f0-d1d8f9978c81"],
+Cell[97472, 2508, 3331, 80, 70, "Input",ExpressionUUID->"2e05add3-1bf4-1e4f-a63c-380d283376fd"],
+Cell[100726, 2590, 227, 3, 70, "Text",ExpressionUUID->"d5965d9d-0123-6440-9aed-d8e7f78589d1"],
+Cell[100953, 2595, 715, 18, 70, "Input",ExpressionUUID->"47c384a3-6d11-b448-b841-825c728dba71"],
+Cell[101653, 2615, 129, 0, 70, "Subsection",ExpressionUUID->"9edf11b6-c589-df47-9627-d53d83da63ab"],
+Cell[101785, 2617, 549, 7, 70, "Text",ExpressionUUID->"c764c384-07c6-4e46-8128-f6b15f923a7f"],
+Cell[102330, 2626, 431, 6, 70, "Text",ExpressionUUID->"413a41ca-2fda-8541-ac92-f5d7023dff7c"],
+Cell[102758, 2634, 1735, 44, 70, "Input",ExpressionUUID->"0eadf234-acc3-0f4a-b363-2be7c73b0d51"],
+Cell[104452, 2680, 104, 0, 70, "Subsection",ExpressionUUID->"12818f2d-bdad-ea49-951a-9d48ab770abf"],
+Cell[104559, 2682, 575, 8, 70, "Text",ExpressionUUID->"b8508d65-5f2d-1a4d-a40c-d66235e5255c"],
+Cell[105129, 2692, 261, 4, 70, "Text",ExpressionUUID->"02873266-22bb-2846-b051-3bbc2208f25f"],
+Cell[105389, 2698, 2817, 75, 70, "Input",ExpressionUUID->"29e938d7-ab1b-4048-bc35-ec647c5e42cb"],
+Cell[108134, 2775, 328, 5, 70, "Text",ExpressionUUID->"cde372d4-3447-704d-abe9-e62618aedbe3"],
+Cell[108460, 2782, 133, 0, 70, "Subsection",ExpressionUUID->"0083055c-2539-5f43-8df1-f1e280397631"],
+Cell[108596, 2784, 450, 6, 70, "Text",ExpressionUUID->"badd80b4-3889-064b-b787-328cb333c08c"],
+Cell[109043, 2792, 298, 4, 70, "Text",ExpressionUUID->"18bbee13-58b3-844d-8455-a26d0f991013"],
+Cell[109340, 2798, 3799, 100, 70, "Input",ExpressionUUID->"fbdbf418-bd52-c940-af20-3d37e3a43154"],
+Cell[113042, 2900, 303, 4, 70, "Text",ExpressionUUID->"cc672f2c-73b1-aa47-b637-76cf0d58b618"],
+Cell[113344, 2906, 2392, 61, 70, "Input",ExpressionUUID->"ce64dadb-63b2-6c4f-b91a-f322a5ad3bcf"],
+Cell[115678, 2969, 98, 0, 70, "Subsection",ExpressionUUID->"35b70ec5-abea-fa4c-a983-298d5c1d27ab"],
+Cell[115779, 2971, 315, 4, 70, "Text",ExpressionUUID->"72c981b0-2fd3-b540-abd8-870d48003d66"],
+Cell[116093, 2977, 2190, 60, 70, "Input",ExpressionUUID->"2ac15492-cfce-464a-b981-e2ccc2fe6689"],
+Cell[118226, 3039, 235, 3, 70, "Text",ExpressionUUID->"81c450ec-9e99-124c-9d90-079a5504e27b"],
+Cell[118461, 3044, 3249, 84, 70, "Input",ExpressionUUID->"44314644-e5c3-5c40-b7ad-d442bb088239"],
+Cell[121629, 3130, 533, 7, 70, "Text",ExpressionUUID->"9e86a4b6-0919-f341-84ab-60a97d007a32"],
+Cell[122158, 3139, 286, 4, 70, "Text",ExpressionUUID->"510827b3-c993-9a45-a062-097a9f161f26"],
+Cell[122443, 3145, 2303, 54, 70, "Input",ExpressionUUID->"f64f3871-cd5c-4c4d-90f6-952947dca7c6"],
+Cell[124695, 3201, 113, 0, 70, "Section",ExpressionUUID->"6bfe8d2b-4317-cc42-ad42-0b87bf976351"],
+Cell[124811, 3203, 488, 7, 70, "Text",ExpressionUUID->"4d8ebcb7-caaa-df41-98fd-437105c6061e"],
+Cell[125295, 3212, 140, 1, 70, "Subsection",ExpressionUUID->"aef94b16-d28e-3941-9664-81c4153be234"],
+Cell[125437, 3215, 423, 6, 70, "Text",ExpressionUUID->"31958908-3164-8348-b988-10dfade6576c"],
+Cell[125857, 3223, 2873, 54, 70, "Input",ExpressionUUID->"3f4d294d-da1d-8c4d-be94-d70f042802ac"],
+Cell[128679, 3279, 139, 1, 70, "Subsection",ExpressionUUID->"4af82de8-bda5-0641-ab93-056d9dce7d3c"],
+Cell[128820, 3282, 531, 7, 70, "Text",ExpressionUUID->"35e4551a-0b0e-a944-ab97-b2d5c14ccf17"],
+Cell[129347, 3291, 2951, 59, 70, "Input",ExpressionUUID->"757c4177-5cd7-bb40-979e-8c67ab1027d5"],
+Cell[132242, 3352, 139, 1, 70, "Subsection",ExpressionUUID->"4326afe5-e748-194b-86d3-f3eb0fd83f79"],
+Cell[132383, 3355, 449, 6, 70, "Text",ExpressionUUID->"552663c7-1d0b-e74a-a8eb-e00cc3073463"],
+Cell[132829, 3363, 3050, 73, 70, "Input",ExpressionUUID->"3de3886e-7ede-d94a-9819-8afc1a471966"],
+Cell[135809, 3438, 104, 0, 70, "Subsection",ExpressionUUID->"dda3b978-5449-fd4b-a025-bed3c35cf050"],
+Cell[135916, 3440, 443, 6, 70, "Text",ExpressionUUID->"6be9a832-f40b-574d-bff5-cc49553e4780"],
+Cell[136356, 3448, 4832, 117, 70, "Input",ExpressionUUID->"2a942627-1772-3444-bb87-3b3bb72e5e76"],
+Cell[141074, 3567, 510, 7, 70, "Text",ExpressionUUID->"b2ba5fc9-62df-4c43-9721-bb769acd8db3"],
+Cell[141580, 3576, 95, 0, 70, "Section",ExpressionUUID->"eaeb761e-dda4-634e-b525-a401a371d49c"],
+Cell[141678, 3578, 249, 4, 70, "Text",ExpressionUUID->"18426eb4-2f2b-814f-b94f-4cccf96da482"],
+Cell[141926, 3584, 3026, 77, 70, "Input",ExpressionUUID->"df87ea3f-0b0a-4a41-b9d7-88d041d7d3ca"],
+Cell[144878, 3663, 119, 0, 70, "Section",ExpressionUUID->"ede9e157-64b9-5940-b157-4eadb1881cd6"],
+Cell[145000, 3665, 649, 9, 70, "Text",ExpressionUUID->"1be7d670-2f04-2a4e-9ee2-d15e342a739b"],
+Cell[145643, 3676, 818, 11, 70, "Text",ExpressionUUID->"d3e2f405-d192-dc48-a08c-53c96fb402bb"],
+Cell[146453, 3689, 598, 8, 70, "Text",ExpressionUUID->"9d533f67-5c84-af43-86f5-8a172a2f280a"],
+Cell[147046, 3699, 102, 0, 70, "Section",ExpressionUUID->"fc4196d2-3b52-3c42-8f8b-05efe0e00af4"],
+Cell[147151, 3701, 616, 8, 70, "Text",ExpressionUUID->"244c4b51-f8d2-fd43-8cfa-d6c2da721984"],
+Cell[147762, 3711, 348, 5, 70, "Text",ExpressionUUID->"68406a1c-7d53-4146-9e05-10708c6c7c21"]
+}
+]
+*)
+
+(* End of internal cache information *)

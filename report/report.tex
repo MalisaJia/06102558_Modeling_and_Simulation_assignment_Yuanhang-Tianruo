@@ -1,0 +1,1292 @@
+%% =====================================================================
+%%  DESE71019 Modelling and Simulation -- Coursework Report
+%%  Self-pulsation and clock recovery in a laser with a saturable
+%%  absorber
+%%
+%%  Build with:  tectonic -X compile report.tex
+%%  (tectonic fetches only the packages it needs on first run)
+%% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{microtype}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,
+            citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+%% xurl lets a long URL break anywhere rather than overflow the margin; the
+%% repository address is far longer than a line of tabular can hold otherwise.
+\usepackage{xurl}
+
+%% Units are written literally (e.g. "$\mu$s") rather than through
+%% siunitx.  siunitx's \si{\micro\second} renders as an unmapped glyph
+%% ("t-s") with the Latin Modern text font under XeTeX, which is a silent
+%% corruption of the unit label --- exactly the sort of thing a reader
+%% cannot see past.  Literal is not pretty, but it is verifiable.
+\captionsetup{font=small,labelfont=bf,width=0.92\textwidth}
+\setlist{itemsep=2pt,topsep=3pt,parsep=0pt}
+
+%% handy shorthands
+\newcommand{\ii}{i}
+\newcommand{\Om}{\Omega}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\Pzero}{P_0}
+\newcommand{\gdeg}{g}
+
+\title{\bfseries Self-pulsation and clock recovery in a laser with a\\[2pt]
+saturable absorber}
+\author{Yuanhang \and Tianruo\\[6pt]
+\small DESE71019 Modelling and Simulation}
+\date{December 2026}
+
+%% ---------------------------------------------------------------------
+%% SUBMISSION FIELDS -- fill these in before uploading.  The assignment
+%% requires the CID and the GitHub URL on the cover; a marker cannot
+%% award the code mark without the repository link.
+%% ---------------------------------------------------------------------
+\newcommand{\myCID}{\textbf{00000000} and \textbf{00000000}}
+\newcommand{\myGitHub}{\url{https://github.com/MalisaJia/06102558_Modeling_and_Simulation_assignment_Yuanhang-Tianruo}}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\small
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{8.4cm}@{}}
+\toprule
+Candidate IDs & \myCID\\
+Code repository & \myGitHub\\
+Body length (\S1--\S8, no figures or appendices) & $\approx$5\,000 words\\
+Figures / tables & 3 figures (14 panels), 8 tables\\
+Build & XeLaTeX, \texttt{tectonic -X compile report.tex}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{1em}
+
+%% ---------------------------------------------------------------------
+\section*{Declaration of originality and statement of AI use}
+\addcontentsline{toc}{section}{Declaration of originality and statement of AI use}
+
+We are the authors of this submission and we take responsibility for
+everything in it. No part of this report has been submitted for
+assessment elsewhere. What follows states honestly which parts were
+produced with a large-language-model assistant, because the extent of
+that help is substantial and a reader is entitled to know it.
+
+\paragraph{What the assistant produced.} The assistant wrote the
+majority of the \texttt{wolframscript} code in \texttt{code/}, including
+the change of variables $z=\ln\ii$, the slow-time reformulation
+$\tau_s=\gamma\tau$, the figure-generation script \texttt{regen.wls},
+and the diagnostic scripts that located the numerical traps described
+in \S\ref{sec:traps}. It also drafted substantial portions of the
+prose, and it re-derived the model, the Jacobian, the Routh--Hurwitz
+factorisation and the fold condition rather than taking our algebra as
+given. Several passages --- notably the measurement-trap discussion of
+\S\ref{sec:stage1}, the saddle-versus-Hopf distinction of
+\S\ref{sec:stage2}, and the trap catalogue of \S\ref{sec:traps} ---
+originated with the assistant and were then checked by us.
+
+\paragraph{What we did.} We chose the system and the scope, we
+specified the three stages, we ran every script and confirmed every
+number that appears in a table or a figure, and we decided what to
+claim. Where we could not confirm a statement, we removed it rather
+than keep it.
+
+\paragraph{External sources.} Published work is cited in the text and
+listed in the bibliography. The Routh--Hurwitz criterion, Einstein's
+relations, the Adler phase equation and the Arnold-tongue framework are
+standard results and are attributed rather than claimed as new. We do
+not claim the three-stage construction, the stability analysis or the
+small-$\gamma$ expansion as independent work: those were derived with
+the assistant, as described above.
+
+We are content for the marker to question any of this. The repository
+is the evidence: it holds the scripts, the notebook and the captured
+console output, and the report's numbers can be reproduced from them
+line by line.
+
+\vspace{1em}
+
+%% ---------------------------------------------------------------------
+\begin{abstract}
+\noindent
+A laser containing a saturable absorber can emit a train of short pulses
+without any external drive. This report builds that behaviour up in three
+stages, each adding one ingredient to the previous model, and shows what
+each ingredient buys and what it costs.
+
+Stage~1 is the smallest model that lases: a two-level gain medium in a
+single-mode cavity. It reproduces threshold, relaxation ringing and the
+correct $\sqrt{P-1}$ scaling of the ringing frequency, and it is provably
+incapable of pulsing at all: being two-dimensional, its only fixed point
+is always stable.
+
+Stage~2 adds a bleachable absorber. The three-variable system now supports
+a Hopf bifurcation, and the resulting pulse train occupies a \emph{finite}
+window of pump power. The onset is \emph{hard} (subcritical), so the pulse
+appears with a finite jump rather than growing from zero, and there is a
+$0.025$-wide band where a steady state and a pulse are both stable.
+These are the same qualitative features seen in real self-pulsating
+and passively Q-switched lasers. (The model is \emph{not} a
+mode-locked laser: it has one longitudinal mode, so the phase-locked
+multi-mode mechanism that word implies is absent. See
+\S\ref{sec:limits}.)
+
+Stage~3 modulates the pump sinusoidally. The laser then either locks to
+the drive or drifts past it, and the set of locked drive frequencies forms
+an Arnold tongue whose width grows linearly with modulation depth at a
+measured rate of $3.64\,m$ in $\Om$.
+
+All three stages are integrated in scaled slow time and validated against
+analytical predictions; every number quoted in the tables below is
+produced by the accompanying code, and the numerical traps that had to be
+cleared before those numbers could be trusted are documented explicitly.
+
+\medskip
+\noindent\textbf{Deliverables.} This report; a Wolfram notebook
+\texttt{laser\_model.nb} of 154 cells in nine sections, including two
+\texttt{Manipulate} and two \texttt{Animate} cells; six plain
+\texttt{wolframscript} files; the three figure files; and
+\texttt{notebook\_output.txt}, the captured console output of the
+notebook body. Appendix~\ref{app:repro} describes each and how to run
+it. Runtime of the notebook is about seven minutes on one core.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%% =====================================================================
+\section{Introduction and scope}
+\label{sec:scope}
+%% =====================================================================
+
+\subsection{The system, in its engineering context}
+
+A laser turns an incoherent \emph{pump} into coherent light, and a
+specification fixes its power, its wavelength and its \emph{time structure}.
+The time structure is where the interesting failures live: many settled designs
+refuse to be continuous-wave and emit a train of short spikes instead. This is
+\emph{self-pulsation}, and it arises when the cavity contains a \emph{saturable
+absorber} \textendash{} a material whose loss \emph{decreases} as the light
+through it grows.
+
+Whether that is a fault or a feature depends on the application. A laser that
+should be a stable communications source is unusable without external
+stabilisation if it spontaneously develops relaxation oscillations, so
+predicting \emph{whether} it pulses, and at what pump power, is a design
+requirement. A laser whose pulsation can be made regular and \emph{triggered}
+is a source of ultrashort pulses for pump--probe spectroscopy and optical clock
+distribution, and there the requirement is to \emph{synchronise} it to an
+external reference rather than suppress it. Both questions are answered by the
+same model: \emph{can we predict when a laser with a saturable absorber will
+pulse, and can we then force it to pulse at a chosen rate?}
+
+We treat laser dynamics rather than the module's suggested theme of population
+dynamics, with permission. The substitution preserves the mapping to the
+assessment criteria: the laser is a built device with numeric specifications
+(repetition rate, pulse width, jitter) rather than a metaphor; it shares the
+ecological models' mathematical skeleton --- coupled nonlinear first-order
+equations, fixed points, Hopf bifurcations, relaxation cycles --- but with a far
+more extreme time-scale separation, which makes the numerics harder and so more
+instructive; and its pump is what a real engineer commands, the module's notion
+of \emph{intervention}.
+
+\subsection{Scope, variables and assumptions}
+\label{sec:assumptions}
+
+The system boundary is a single longitudinal mode of one laser cavity,
+containing two species: a gain medium and a saturable absorber. We do
+\emph{not} model transverse structure, multiple longitudinal modes,
+diffraction, thermal effects or noise. The intent is a minimal model that
+still exhibits a pulse train.
+
+The three state variables are scalar densities over the cavity:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} & \textbf{Units}\\
+\midrule
+$\ii$      & photon density in the mode (the \emph{light}) & scaled\\
+$n$        & gain population inversion, $N_2-N_1$          & scaled\\
+$a$        & absorber inversion                           & scaled\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The parameters, and the values used throughout:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} & \textbf{Value} & \textbf{Set by}\\
+\midrule
+$P$      & pump rate                              & swept       & user\\
+$a_0$    & unbleached absorber loss               & $2$         & material\\
+$s$      & absorber \emph{bleachability} ratio    & $5$         & material\\
+$\gamma$ & ratio of photon to population lifetime & $0.01$      & cavity\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsubsection*{The degeneracy assumption and the meaning of $s$}
+
+The lecturer's guidance was to assume equal degeneracies, $g_1=g_2$, for the
+two levels. Einstein's relations tie the radiative coefficients of a
+\emph{single} medium together \cite{einstein1917,siegman1986}:
+\begin{equation}
+A_{21}=\frac{8\pi h\nu^{3}}{c^{3}}B_{21},
+\qquad
+g_1 B_{12}=g_2 B_{21}.
+\label{eq:einstein}
+\end{equation}
+The second is a statement \emph{within one species}: an atom's ability to
+absorb cannot differ arbitrarily from its ability to amplify, so with
+$g_1=g_2$ the gain terms carry no extra degeneracy factor. It says
+\emph{nothing} about the comparison \emph{between} two species. The quantity
+$s$ here is a ratio of the two species' saturation intensities, so different
+materials with different cross-sections and lifetimes leave $s$ free to be $5$
+while each satisfies $g_1=g_2$. The report uses $s$ and \emph{not} $g_2/g_1$
+precisely to avoid this false contradiction.
+
+\subsubsection*{Modelling assumptions}
+
+We assume (A1) a single longitudinal mode, so spatial and spectral hole burning
+are neglected; (A2) two effective levels per species, by adiabatic elimination
+of the fast manifolds, justified because intraband relaxation is orders of
+magnitude faster than the pulse evolution; (A3) $\gamma\ll1$, the assumption
+that makes the problem numerically delicate and physically rich; (A4)
+homogeneous, spatially uniform densities (rate equations, no propagation); (A5)
+no spontaneous-emission noise beyond a single seed photon; and (A6) a pump that
+is a constant rate, or later a prescribed sinusoid, with no dynamics of its own.
+
+%% =====================================================================
+\section{Non-dimensionalisation and characteristic scales}
+\label{sec:nondim}
+%% =====================================================================
+
+\subsection{Dimensional model}
+
+Let $N_1,N_2$ be the lower- and upper-level populations, $\rho$ the
+photon density, $\Lambda$ the pump rate and $A$ the (linear) cavity loss.
+Einstein's relations give the standard rate equations for a two-level
+medium,
+\begin{align}
+\frac{\dd N_2}{\dd t} &= \Lambda - A_{21}N_2 - B_{21}\rho N_2 + B_{12}\rho N_1,\\
+\frac{\dd N_1}{\dd t} &= -\Lambda + A_{21}N_2 + B_{21}\rho N_2 - B_{12}\rho N_1,\\
+\frac{\dd \rho}{\dd t} &= \left(B_{21}N_2-B_{12}N_1\right)\rho
+                          - A\rho + A_{21}N_2 .
+\label{eq:light}
+\end{align}
+The pump carries opposite signs in the two population equations and appears
+nowhere else, so $\dd(N_1+N_2)/\dd t=0$: the excitation is moved between the
+levels but never created, and $N\equiv N_1+N_2$ is fixed by the doping. The pump
+rate $\Lambda$ is therefore an \emph{excitation} rate, which is why it cancels
+below.
+
+With $g_1=g_2$ we may write $B_{12}=B_{21}=B$. Subtracting the population
+equations and writing the inversion $D=N_2-N_1$ gives
+\begin{align}
+\frac{\dd D}{\dd t} &= 2\Lambda - A_{21}N - A_{21}D - 2B\rho D,
+\label{eq:D}\\
+\frac{\dd\rho}{\dd t} &= B D\rho - A\rho + A_{21}N_2 .
+\end{align}
+Three features matter later: the pump enters $D$ as $2\Lambda$ rather than
+$\Lambda$, because one pump event changes $D$ by $+2$; the term $-A_{21}N$ is
+unavoidable, since the levels' spontaneous decays cannot balance and their
+\emph{sum} drains the inversion however hard the pump drives; and the light
+equation keeps $+A_{21}N_2$, a \emph{gain} on $\rho$ and the only term that can
+start the laser from rest.
+
+\subsection{Choosing the scales}
+
+Non-dimensionalisation is not cosmetic here: it makes the time scales separable
+and decides whether the integration succeeds at all. Two intrinsic rates
+compete, the spontaneous decay $A_{21}$ of the upper level, with reciprocal
+$\tau_{\rm pop}=1/A_{21}$, and the cavity photon loss $A$, with reciprocal
+$\tau_{\rm ph}=1/A$. Their ratio is the small parameter of the whole study:
+\begin{equation}
+\gamma \;=\; \frac{\tau_{\rm ph}}{\tau_{\rm pop}}
+\;=\; A_{21}\,\tau_{\rm ph} \;\ll\; 1 ,
+\label{eq:gamma}
+\end{equation}
+and everything below is organised by this one number.
+
+\paragraph{The normal form.} Measure time in photon lifetimes, the light in
+units of the saturation photon density, the inversions in units of the
+threshold inversion, and the pump in units of the threshold pump:
+\begin{equation}
+\tau=\frac{t}{\tau_{\rm ph}}=A\,t=\frac{A_{21}}{\gamma}\,t,\qquad
+\ii=\frac{\rho}{\rho_{\rm sat}},\qquad
+n=\frac{D}{D_{\rm thr}},\qquad
+a=\frac{\text{absorber loss}}{D_{\rm thr}},\qquad
+P=\frac{\Lambda}{\Lambda_{\rm thr}} .
+\label{eq:scales}
+\end{equation}
+The first form is the useful one: $\tau$ counts \emph{photon lifetimes}, so
+$A\dd t=\dd\tau$ and the light equation loses its rate constant. The last
+form follows from $\tau_{\rm ph}=\gamma/A_{21}$ --- note, not
+$1/(\gamma A_{21})$ --- so the photon lifetime is $1/\gamma=100$ times
+\emph{shorter} than the population time. Equations~\eqref{eq:light}--\eqref{eq:D}
+then take the standard \emph{class-B normal form}
+\begin{equation}
+\frac{\dd n}{\dd \tau}= \gamma\,(P - n - n\,\ii),
+\qquad
+\frac{\dd \ii}{\dd \tau} = (n-a-1)\,\ii ,
+\label{eq:stage1}
+\end{equation}
+with $a$ the absorber loss, still to be given dynamics. This is a
+\emph{normalisation}, not an approximation: the scaling absorbs $B$, $A$,
+$A_{21}$ and the doping density and leaves a single small parameter. At
+threshold the saturated gain balances the outcoupling (the ``$-1$'') together
+with $a$, and all the $\mathcal{O}(1)$ rate is on the \emph{light}, so $\gamma$
+sits on the \emph{populations}, which therefore relax $1/\gamma$ times more
+slowly. The spontaneous term $A_{21}N_2$ reappears as the initial seed, which is
+how the code uses it (\S\ref{sec:traps}). The ringing frequency
+$\sqrt{\gamma(P-1)}$ is the \emph{geometric mean} of the two rates: the laser
+rings slowly because $\gamma$ is small, but not as slowly as the population
+alone suggests.
+
+\paragraph{The third equivalent scaling.} Multiplying $\tau$ by $\gamma$ gives
+a second dimensionless time
+\begin{equation}
+\tau_s \equiv \gamma\,\tau=A_{21}\,t=\frac{t}{\tau_{\rm pop}},
+\label{eq:taus}
+\end{equation}
+counting \emph{population} lifetimes. The chain rule turns \eqref{eq:stage1}
+into the form the scripts integrate (with $z=\ln\ii$),
+\begin{equation}
+\frac{\dd n}{\dd \tau_s}= P - n - n\,\ii,
+\qquad
+\frac{\dd z}{\dd \tau_s} = \frac{n-a-1}{\gamma},
+\end{equation}
+which is the \emph{same} equation under a different ruler. A period $T$ in
+$\tau$ units is $T_s=\gamma T$ in $\tau_s$, so $63\,\tau_{\rm ph}$ is
+$0.63\,\tau_s$ in the printed tables. The report quotes \emph{ringdown} periods
+in $\tau$ and \emph{pulse-train} periods in $\tau_s$, and every table header
+names its ruler, because mixing them silently is the easiest way to lose a
+factor of $100$. The scripts work in $\tau_s$ because that is where the seed
+survives (\S\ref{sec:traps}, trap~2).
+
+%% =====================================================================
+\section{Stage 1: the smallest model that lases}
+\label{sec:stage1}
+%% =====================================================================
+
+\subsection{Which two-level system, and why this one cannot invert}
+
+For a single species in thermal equilibrium the induced rates must reproduce
+Planck's law, which fixes the coefficients \cite{einstein1917,siegman1986}:
+\begin{equation}
+\frac{B_{12}}{B_{21}}=\frac{g_2}{g_1},\qquad
+A_{21}=\frac{8\pi h\nu^{3}}{c^{3}}B_{21}.
+\label{eq:einstein2}
+\end{equation}
+Now suppose there are only \emph{two} levels, the pump drives $1\to2$ at a rate
+$\Lambda$, and nothing removes atoms from level 2 except spontaneous decay.
+Steady state then requires $\Lambda=A_{21}N_2+B\rho(N_2-N_1)$ with $g_1=g_2$, so
+$\rho(N_2-N_1)=(\Lambda-A_{21}N_2)/B$: absorption and stimulated emission have
+exactly equal cross-sections, so each photon emitted by one atom is reabsorbed
+by an unexcited atom with the same probability and the medium never becomes a
+net amplifier. As $\rho\to0$ the inversion is $D=\Lambda/A_{21}$, but the moment
+light is present the medium saturates at $D\to0$. Real lasers therefore use
+three or four levels: the lower laser level must be emptied by something
+\emph{other} than the field, which breaks the symmetry between the two
+\emph{laser} levels.
+
+The ``two-level medium'' here is accordingly a \emph{reduced} description of a
+four-level gain medium, after adiabatic elimination of the two levels that do not
+participate in the lasing transition (assumption (A2)); the fast manifold below
+the laser levels is an inexhaustible reservoir, which lets the pump look like
+injection into the upper level alone. ``Two-level'' is shorthand for ``two
+\emph{effective} levels''.
+
+\subsection{The smallest model}
+
+Stage~1 is the two-variable model \eqref{eq:stage1} with the absorber removed,
+$a\equiv0$: the class-B laser, whose relaxation-oscillation instability is
+standard \cite{haken1985}. Requiring both derivatives to vanish gives
+$n=P/(1+\ii)$ and $(n-a-1)\ii=0$, hence exactly two fixed points, the dark
+state $(\ii,n)=(0,P)$ and the lasing state
+$(\ii,n)=\big((P-1-a)/(1+a),\,1+a\big)$ which exists only if $P>1+a$.
+
+The algebra of the on-state is easy to get wrong, because two equations must
+hold at once: the gain balances the losses, $n-a-1=0$, and the population
+balances the pump, $n=P/(1+\ii)$. Substituting the first into the second
+\begin{equation}
+\frac{P}{1+\ii}=1+a
+\;\Longrightarrow\;
+\boxed{\;\ii_\infty=\frac{P}{1+a}-1=\frac{P-1-a}{1+a}\;}
+\label{eq:onstate}
+\end{equation}
+and \emph{not} $\ii_\infty=P-1-a$: a photon that must also pay for an absorber
+loss is worth less than one that only pays for outcoupling, so the two agree
+only at $a=0$. The on-state carries the threshold
+\begin{equation}
+P_{\rm thr}=1+a ,
+\label{eq:thr}
+\end{equation}
+the unbleached loss \emph{plus one}, the unity being the outcoupling that the
+net gain must also overcome. Every number in this section is for $a=0$, which
+puts the threshold at $P_{\rm thr}=1$ and the on-state at $\ii_\infty=P-1$:
+$P=0.8$ is dark, $P=1.0$ is the threshold, and $P=1.5$, $2.0$, $3.0$ give
+$I_\infty=0.500$, $1.000$, $2.000$ on a $0.01$ pump grid.
+
+\subsection{Stability: the relaxation ringing}
+
+Linearising about the ``on'' state means evaluating the Jacobian
+\emph{on} the branch, after imposing $n=1+a$ as well as $n=P/(1+\ii)$:
+\begin{equation}
+J=\begin{pmatrix}
+0 & \ii\\[3pt]
+-\gamma\,(1+a) & -\gamma\,(1+\ii)
+\end{pmatrix}_{\ii=\ii_\infty},
+\label{eq:J1}
+\end{equation}
+The upper-left entry is $\partial_{\ii}\left[(n-a-1)\ii\right]=n-a-1$, which
+vanishes on the branch: the light cannot limit itself to first order because
+the saturation is already built into the balance condition, so all the linear
+feedback is carried by the population. Two invariants follow,
+\begin{equation}
+\operatorname{tr}J = -\gamma\,(1+\ii_\infty) < 0,\qquad
+\det J = \gamma\,(1+a)\,\ii_\infty > 0 ,
+\label{eq:inv1}
+\end{equation}
+so the lasing state is unconditionally stable. It is the \emph{sign} of the
+trace that decides this; getting it wrong inverts the conclusion about the
+entire model.
+
+The roots are a \emph{complex pair} whenever the discriminant is negative,
+which is the origin of the ringing. With $a=0$ and $\ii_\infty=P-1$,
+\begin{equation}
+\lambda=-\frac{\gamma P}{2}
+\;\pm\; \frac{\mathrm{i}}{2}
+\sqrt{4\gamma(P-1)-\gamma^{2}P^{2}},
+\qquad
+\omega=\frac12\sqrt{4\gamma(P-1)-\gamma^{2}P^{2}}
+\;\approx\;\sqrt{\gamma(P-1)}
+\label{eq:omega}
+\end{equation}
+the approximation holding for $\gamma P\ll1$. This is \emph{predictive}, so it
+can be checked. With $\gamma=0.01$ and $P=2$ the approximation gives a period
+of $62.83\,\tau_{\rm ph}$, the exact form $63.15$, and integrating
+\eqref{eq:stage1} from a bright seed and measuring the peak spacing on the
+\emph{settled tail} gives $T_{\rm meas}=63.147\,\tau_{\rm ph}$: the simulation
+reproduces the \emph{exact} expression to better than $0.01\%$ while the
+approximation is a further $0.50\%$ out. The residual belongs to the
+approximation --- its error is the neglected term $\gamma^2P^2/4$, proportional
+to $\gamma P^2$ rather than $\gamma$ --- and Table~\ref{tab:gammaerr} shows it
+failing by a quarter once that term reaches $0.12$.
+
+\paragraph{Where to measure: peaks converge from above.}
+The peak spacing is not stationary during the ringdown: the first swing is
+stretched by the nonlinearity and the spacing relaxes \emph{downwards}.
+Measuring all windows ending at $800\,\tau_{\rm ph}$ gives $65.73$ from a start
+at $0.5$ ($+4.1\%$), $63.86$ from $150$, $63.19$ from $300$ and $63.15$ from
+$400$ ($+0.003\%$): the estimator is unbiased only asymptotically, so a window
+chosen to give \emph{more} peaks can give a \emph{worse} answer. Hence the
+settled tail, and the window quoted with the number. This is a
+\emph{measurement} trap, distinct from the four \emph{integration} traps of
+\S\ref{sec:traps}: refining the integrator does not help.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+$\gamma$ & exact $\omega$ & measured $\omega$ & $\sqrt{\gamma(P-1)}$ & meas.\ error & approx.\ error\\
+\midrule
+$0.01$ & $0.0994987$ & $0.0994989$ & $0.100000$ & $0.002\%$ & $0.50\%$\\
+$0.02$ & $0.1400000$ & $0.1400031$ & $0.141421$ & $0.008\%$ & $1.0\%$\\
+$0.05$ & $0.2179455$ & $0.2179891$ & $0.223607$ & $0.018\%$ & $2.6\%$\\
+$0.10$ & $0.3000000$ & $0.2999420$ & $0.316228$ & $0.038\%$ & $5.4\%$\\
+$0.20$ & $0.4000000$ & $0.3996955$ & $0.447214$ & $0.076\%$ & $11.8\%$\\
+\bottomrule
+\end{tabular}
+\caption{The ringing frequency at $P=2$, from the exact expression
+\eqref{eq:omega}, from the simulation, and from the small-$\gamma$
+approximation. The simulation tracks the \emph{exact} expression to better
+than one part in a thousand everywhere; the approximation is the only column
+that drifts, and it does so once $\gamma P^{2}/4$ stops being small.}
+\label{tab:gammaerr}
+\end{table}
+
+Figure~\ref{fig:s1} shows the four measurements: the ringing decay with the
+measured period overlaid, the threshold crossing, the three-variable model
+reducing exactly to the two-variable one at $s=1$, and the phase portrait.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_stage1.png}
+\caption{Stage 1. (A) Switch-on from a small seed: the light overshoots and
+rings, decaying to the steady state. The fine dashed grid marks the period
+predicted by \eqref{eq:omega}; the shaded region is the window the period is
+measured over, chosen on the settled tail because the early peaks are still
+stretched by the transient. (B) The threshold at $P=1$: below it the steady
+light is zero, above it $I_\infty=P-1$ to better than one part in $10^{6}$ on a
+$0.01$ pump grid, the horizon being widened to $100/(P-1)$ near threshold
+because the seed has to regrow from $10^{-40}$. (C) With $s=1$ the
+three-variable and two-variable models coincide (blue solid versus red dashed),
+both seeded just off the on-state so the comparison is made where it means
+something. (D) Phase portrait: the trajectory spirals on to the stable focus.}
+\label{fig:s1}
+\end{figure}
+
+\subsection{Why stage 1 cannot pulse, for any pump}
+
+\emph{Always stable} is a conclusion about this specific limit, not a general
+law. With only gain and loss there is no delayed negative feedback: instability
+would need a second species whose gain saturates at a different intensity from
+the absorber's, so that the two populations can oscillate out of phase
+\cite{siegman1986,haken1985}. The decisive point, proved exactly in
+\S\ref{sec:stage2}, is that a saturable absorber creates a Hopf bifurcation only
+when the two species bleach at different rates, and stage~1 has one species. The
+degeneracies $g_1,g_2$ play no part: stage~1 is two-dimensional, so stability is
+decided by the trace and determinant of a $2\times2$ matrix, and the $s=1$ result
+of \S\ref{sec:hopf} is a statement about stage~2.
+
+%% =====================================================================
+\section{Stage 2: adding the saturable absorber}
+\label{sec:stage2}
+%% =====================================================================
+
+\subsection{The three-variable model}
+
+Give the absorber its own dynamics, with unbleached loss $a_0$, bleachability
+$s$, and the same $\gamma$ scaling:
+\begin{align}
+\frac{\dd \ii}{\dd\tau} &= (n-a-1)\,\ii,\\
+\frac{\dd n}{\dd\tau} &= \gamma\left(P-n-n\,\ii\right),\\
+\frac{\dd a}{\dd\tau} &= \gamma\left(a_0-a-s\,a\,\ii\right).
+\label{eq:stage2}
+\end{align}
+The light equation is fast and both populations are slow, so this is
+\emph{three} eigenvalues in two time groups.
+
+\subsection{The lasing branch and the fold}
+
+Setting the derivatives to zero on the lasing branch ($\ii>0$) gives
+$n=P/(1+\ii)$, $a=a_0/(1+s\ii)$ and $n-a=1$, which is a quadratic in the steady
+light:
+\begin{equation}
+s\ii^{2}+\left(1+a_0+s-Ps\right)\ii+\left(1+a_0-P\right)=0 .
+\label{eq:quad}
+\end{equation}
+Inverting it is more useful than solving it:
+\begin{equation}
+\boxed{\;P(\ii)=(1+\ii)\left(1+\frac{a_0}{1+s\,\ii}\right)\;}
+\label{eq:PofI}
+\end{equation}
+
+$P(\ii)$ is \emph{not} monotonic, and that is the key structural result: the
+gain term $(1+\ii)$ rises linearly while the absorber loss $a_0/(1+s\ii)$
+falls, and for $s>1$ it falls faster, so $P(\ii)$ has a minimum --- a
+\emph{fold}. Setting $\dd P/\dd\ii=0$ gives
+$(1+s\ii)^{2}=a_0(s-1)$, whose right-hand side is positive only if $s>1$, and
+the positive root (the only one with $\ii>0$) is
+\begin{equation}
+\boxed{\;\ii_{\rm fold}=\frac{\sqrt{a_0(s-1)}-1}{s}\;},
+\qquad
+P_{\rm fold}=P(\ii_{\rm fold}) .
+\label{eq:fold}
+\end{equation}
+The root is $\sqrt{a_0(s-1)}$, \emph{not} $\sqrt{a_0s}$, because the
+derivative of $(1+\ii)/(1+s\ii)$ carries $(1-s)$. At $s=1$ both the root and
+the derivative vanish, $P$ becomes monotonic and there is no fold --- the
+same $s=1$ degeneracy that kills the Hopf bifurcation in
+\S\ref{sec:hopf}.
+
+Measured at $s=5$, $a_0=2$ gives $P_{\rm fold}=2.33137$, $\ii_{\rm fold}=0.3657$.
+The fold always lies \emph{below} the naive threshold $1+a_0$ --- by $0.20$ at
+$a_0=1$, $0.67$ at $2$ and $1.21$ at $3$ --- which is a real design hazard: a
+lasing state exists at pump powers where a linear analysis around $\ii=0$
+would say there is none, and the subcritical onset of \S\ref{sec:regimes} hides
+inside exactly this lasing-but-stable band.
+
+\subsection{The Hopf bifurcation, and why \texorpdfstring{$s=1$}{s=1} is special}
+\label{sec:hopf}
+
+The Jacobian of \eqref{eq:stage2} at a lasing state is
+\begin{equation}
+J=\begin{pmatrix}
+-1-a+P/(1+\ii) & \ii & -\ii\\
+-\gamma P/(1+\ii) & -\gamma(1+\ii) & 0\\
+-\gamma a s & 0 & -\gamma(1+s\ii)
+\end{pmatrix}.
+\end{equation}
+The Routh--Hurwitz conditions for stability of the cubic are $a_1>0$,
+$a_3>0$ and $a_1a_2-a_3>0$ \cite{strogatz2015}, with
+$a_1=\gamma(2+\ii+s\ii)$,
+$a_2=\gamma[\ii(1+a_0-a_0s)+\gamma(1+\ii)(1+s\ii)]$ and
+$a_3=\gamma^{2}\ii(1+a_0-a_0s+s\ii)$. Setting $s=1$ factorises the margin
+exactly:
+\begin{equation}
+a_1a_2-a_3
+=\gamma^{2}(1+\ii)\left[\,\ii+2\gamma(1+\ii)^{2}\,\right]
+\;>\;0
+\qquad\text{for all }\ii>0,\ \gamma>0 .
+\label{eq:s1margin}
+\end{equation}
+This is a \emph{proof}, not a numerical observation: every factor is positive
+for every admissible parameter, so at $s=1$ no Hopf bifurcation exists at
+\emph{any} pump power. Direct integration at $s=1$, $P=3.5$ confirms it, the
+light settling at $\ii=0.5000000$, exactly $\ii=P-1-a_0$. That is not in
+conflict with \eqref{eq:onstate}: at $s=1$ the absorber bleaches at the same
+rate as the gain saturates, so $a=a_0/(1+\ii)$ and $n-a=1$ together give
+$P=1+\ii+a_0$, whereas $P/(1+a)-1$ assumes a \emph{constant} $a$. The result
+also settles the degeneracy question of \S\ref{sec:assumptions}: the model
+pulses at $s=5$ but provably cannot at $s=1$, so $s$ must not be identified with
+$g_2/g_1$.
+
+The instability must therefore require $s>1$, though $s>1$ is \emph{not}
+sufficient. Sweeping $s$ with the pump free, the window in $P$ over which the
+upper branch is unstable \emph{with a complex pair} --- the only part that can
+pulse --- is empty for $s\le1.65$, opens at $s=1.8$ as $(2.961,3.350)$, widens
+to $(2.380,4.858)$ at $s=5$, and narrows to $(1.928,4.180)$ at $s=12$. It never
+closes, but it \emph{sinks}: past $s\approx32$ the whole interval lies below the
+transcritical at $P=3$, so the dark state wins at every pump and the laser stays
+dark even though the branch is linearly unstable. A very bleachable absorber
+recovers too fast to hold the slow charge-discharge cycle a pulse train needs.
+Sweeping $\gamma$ at $s=5$
+instead, the window is empty at $\gamma=0.20$ and widens monotonically as the
+time-scale separation strengthens: $(2.335,2.984)$ at $0.05$, $(2.353,3.930)$ at
+$0.02$, $(2.418,5.916)$ at $0.005$.
+
+\subsection{The five-regime picture, measured}
+\label{sec:regimes}
+
+A stability calculation says where a fixed point is unstable. It does \emph{not}
+say what the system does, because the oscillation the instability sheds may
+itself be unstable --- the single most important trap in the project --- so
+resolving it requires integrating from several initial conditions. Two analytic
+facts fix the boundaries. Linearising \eqref{eq:stage2} at $\ii=0$ gives a light
+direction growing at the single eigenvalue $P-a_0-1$, so the dark state is
+stable below $P=1+a_0=3$, where a \emph{transcritical} bifurcation hands
+stability to the lasing branch. And the instability immediately above the fold
+is \emph{not} oscillatory: at $P_{\rm fold}=2.33137$ the eigenvalues are
+$\lambda\in\{-0.1031,+0.0611,+6.7\times10^{-6}\}$, all real, and the Hopf pair
+appears only at $P=2.3799$ ($\ii=0.5575$), so $2.33137<P<2.3799$ is a real
+saddle region that repels to the dark state.
+
+The measured picture ($a_0=2$, $s=5$, $\gamma=0.01$) is:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.42}
+\begin{tabular}{@{}>{\raggedright}p{2.5cm}>{\raggedright}p{2.5cm}>{\raggedright\arraybackslash}p{7.2cm}@{}}
+\toprule
+\textbf{Pump range} & \textbf{Attractor} & \textbf{Why}\\
+\midrule
+$P<2.33137$ & dark only & below the fold no lasing state exists; dark is globally stable\\
+$2.33137<P<2.3799$ & dark only & the branch is a \emph{saddle} with two real unstable
+  eigenvalues, so it repels to darkness\\
+$2.3799<P<3$ & dark only & a complex unstable pair \emph{is} present and the linear analysis
+  predicts oscillation, but the Hopf sheds a \emph{subcritical}, unstable cycle, so everything
+  repels to darkness anyway --- linear instability without pulsation\\
+$P=3$ & \textbf{transcritical} & dark loses stability and hands over to the lasing branch\\
+$3<P<4.85884$ & pulse only & the pulse train is the unique attractor\\
+$4.85884<P<4.88397$ & \textbf{bistable} & a stable focus \emph{and} a stable cycle coexist; the
+  outcome depends on history\\
+$P>4.88397$ & steady only & the cycle is destroyed by a fold; the laser settles\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The onset is \emph{hard}: crossing $P=3$ destroys the dark state rather than
+making it wobble, and the pulse inherits a finite amplitude ($\approx51$) from
+the unstable cycle that already existed below \textendash{} the fingerprint of a
+subcritical Hopf, and the way real self-pulsating lasers ``snap'' on rather than
+turn on smoothly. Below the upper edge the $0.025$-wide band is genuinely
+bistable, so a coarse sweep steps straight over it.
+
+Figure~\ref{fig:s2} shows the same picture graphically.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_stage2.png}
+\caption{Stage 2. (A) $\max\mathrm{Re}\,\lambda$ along the
+\emph{upper} lasing branch with the pump swept as a parameter: positive at
+the fold ($P=2.331$, blue dot), falling through zero once at the Hopf point
+$P=4.8588$ (green dot), so the branch is unstable only between them. The
+crossing at the fold is not a Hopf; there the instability is real and
+aperiodic. (B1--B3) The three regimes in the settled window \textendash{}
+dark ($P=2.9$), pulsing ($P=3.2$) and steady ($P=5.5$) \textendash{} each
+its own panel, sampled at period$/200$ from a fixed-step table rather than by
+\texttt{Plot}'s adaptive routine, so fifty points per pulse resolve the
+spike. (C) The pulsing region in the $(s,\ii)$ plane, shaded. At fixed $s$ the
+upper branch is unstable from the fold up to the Hopf point, so the shaded set
+is that interval clipped below by the transcritical $P=3$ (dashed), under which
+the dark state is the only attractor. It is a closed lens: open at $s=1.654$,
+shut at $s=31.8$, where the Hopf point itself sinks below $P=3$. (D) Pulse amplitude against
+pump from a bright flash and from a small nudge of the focus; the branches
+separate exactly over the narrow bistable band.}
+\label{fig:s2}
+\end{figure}
+
+\subsection{What kind of oscillation is it?}
+
+The \emph{duty cycle} --- the fraction of the period spent above the midline
+--- is $0.50$ for a sinusoidal Hopf cycle and much less for a
+slow-charge/fast-discharge one. Measured at $P=3.02$, $3.20$, $3.50$, $4.00$ and
+$4.85$ it is $0.3809$, $0.3013$, $0.2864$, $0.34$ and $0.3601$, with peak light
+$52.17$, $62.26$, $62.11$, $47.73$ and $16.60$. It never approaches $0.5$: the
+light spends most of the cycle near zero and then dumps in a brief spike, because
+the absorber recovers slowly and the burst terminates itself when it finally
+bleaches. This is a \emph{relaxation oscillation}, and its shape follows from the
+structure rather than from a fitted waveform.
+
+The same data rules out chaos: two runs started $10^{-9}$ apart fall below
+numerical resolution for $P=3.2$, $3.5$ and $4.0$. The motion is periodic with a
+unique attracting phase, so the later locking analysis is well posed.
+
+\subsection{Period against the linear prediction}
+
+The naive predictor ``period $=2\pi/\sqrt{a_2}$'' is valid only \emph{at}
+the Hopf crossing, where the cubic has roots $r,\pm\mathrm{i}\omega$ with
+$\omega^2=a_2$; away from it the honest predictor is
+$2\pi\gamma/|\mathrm{Im}\,\lambda|$ in slow time, the factor $\gamma$ being the
+unit conversion from $\tau$ to $\tau_s$. Measured $T_s$ against that predictor,
+the ratio falls from $18.11$ at $P=3.05$ ($13.421$ against $0.74096$) through
+$3.664$ at $P=3.50$ ($2.1056$ against $0.57464$) to $1.186$ at $P=4.87$
+($0.4579$ against $0.38595$): accurate to $20\%$ at the \emph{upper} Hopf point,
+wrong by a factor of $18$ at the lower edge. The asymmetry has a clean
+explanation, since the lower bifurcation is subcritical and the cycle is born
+with a \emph{large} amplitude while the upper one is supercritical and the cycle
+shrinks to zero, where the linearisation is exact. Two independent
+implementations agree to four significant figures throughout, so these numbers
+belong to the model and not to one program's step size.
+
+%% =====================================================================
+\section{Stage 3: driving the laser}
+\label{sec:stage3}
+%% =====================================================================
+
+\subsection{The intervention}
+
+Stages 1 and 2 were \emph{autonomous}: the parameters were fixed and the system
+did as it pleased. This is the first model with an \emph{intervention}. We
+modulate the pump,
+\begin{equation}
+P(t)=\Pzero + m\cos(\Om t),
+\end{equation}
+and ask the standard question of driven oscillators: does the laser \emph{lock}
+to the drive? A locked laser is a clock whose pulse rate is a rational multiple
+of the drive rate, so a downstream timing system can use it.
+
+In the $\tau$ ruler the drive becomes $\cos[(\Omega/\gamma)\tau]$, so the natural
+parameter is the scaled drive frequency
+\begin{equation}
+\tilde\Om \equiv \frac{\Omega}{\gamma} \quad (\text{per }\tau),
+\label{eq:Omtilde}
+\end{equation}
+the drive frequency measured against the gain recovery rate; values near
+$\tilde\Om\approx3$ correspond to a drive the populations can actually follow.
+
+\subsection{The \texorpdfstring{$\mathbf{2\pi}$}{2pi} trap, measured}
+
+At $\Pzero=3.5$ the free laser has pulse \emph{period} $T=2.1056$, so its
+\emph{rate} is $1/T=0.4749$ pulses per slow unit, and it is tempting to drive at
+$\Om=0.4749$. That is wrong by a factor of $2\pi$: the drive is $\cos(\Om\tau)$,
+so one cycle completes when the \emph{argument} advances $2\pi$ and 1:1 locking
+requires $\Om=2\pi/T=2.9841$. Measured side by side at $m=0.3$: driving at
+$0.4749$ makes the drive six times too slow, the phase slips, the pulse period
+is $2.11574$ against a drive period of $13.2296$, and locking is impossible;
+driving at $2.9841$ gives $2.10556$ against $2.1056$, exactly one drive period
+per pulse.
+
+\subsection{Locking is proved by detuning, not by resonance}
+
+At exact resonance the pulse period equals the drive period whether or not the
+drive does anything, so a single resonant run is \emph{degenerate} and proves
+nothing. The honest test is to detune and see whether the pulse period
+\emph{follows} the drive or stays pinned at the free value. At $m=0.1$ the lock
+survives roughly $-4\%$ to $+6\%$ detuning and fails at $\pm10\%$: at
+$\Om=2.8647$ the pulse period is $2.1933$, equal to the drive period, while at
+$\Om=2.6857$ it is $2.1494$ against a drive period of $2.3395$ --- drifting. At
+$m=0.3$ the lock holds across the whole scanned range, from $\Om=2.6857$ to
+$3.2825$, with pulse and drive periods equal to four figures throughout.
+
+\subsection{The Arnold tongue}
+
+Sweeping amplitude and bisecting for the edges of the locked set gives the
+tongue ($\Pzero=3.5$, $a_0=2$, $s=5$, $\gamma=0.01$). The width grows from
+$0.1832$ at $m=0.05$ to $1.3918$ at $m=0.40$, and width$/m$ is flat at
+$3.64\pm0.08$ over that eightfold range, so $\text{width}\approx3.64\,m$. This is
+the scaling the Adler equation for 1:1 phase locking predicts,
+$\dot\phi=\Delta\omega+Am\sin\phi$ \cite{adler1946}, whose locked set is
+$|\Delta\omega|<Am$ --- linear, not a square root \cite{pikovsky2001}. As a
+fraction of the free frequency the capture range is $1.22\,m$, so a $10\%$
+modulation captures about $12\%$ in frequency, a directly usable design number.
+
+The tongue is asymmetric --- the upper reach grows from $3.0\%$ to $26.1\%$, the
+lower only to $20.6\%$ --- because the underlying oscillation is a relaxation
+oscillation rather than a sine, so its frequency responds unevenly to the pump
+(compare \eqref{eq:PofI} and the periods of \S\ref{sec:stage2}) and a symmetric
+textbook wedge would be wrong.
+
+\subsection{Where this stage stops, and why chaos is not ruled out here}
+\label{sec:chaos}
+
+The lecturer's question \emph{can it go chaotic?} is answered negatively for the
+\emph{autonomous} model in \S\ref{sec:stage2}, and that answer must not be
+carried over: stage~3 is a \emph{periodically forced} nonlinear oscillator, the
+canonical route to chaos. The mechanism is quasiperiodicity --- the drive adds a
+second frequency, and their ratio $\Omega/\sqrt{\gamma(P-1)}$ is the only
+ruler-free statement needed. When it is irrational the motion is on a two-torus;
+outside the tongues a forced relaxation oscillator with a strong enough drive
+generally breaks the torus by period-doubling and torus breakdown
+\cite{pikovsky2001,strogatz2015}. Stated plainly, \emph{this report does not
+establish that the driven laser is non-chaotic} --- only that the 1:1 locked
+region is periodic, which is all the clock-recovery argument needs. The scanned
+region ($m\le0.40$, drive frequencies within $\pm25\%$ of the free rate) is
+deliberately narrow because the stage is about locking, not about destroying it;
+mapping the tongues further out and computing Lyapunov exponents is the natural
+next stage, and is flagged in \S\ref{sec:limits}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_stage3.png}
+\caption{Stage 3. (A) The laser locked to the drive
+($\Om=2.984$, $m=0.3$): the pulse train (blue) and the drive (red
+dashed) are synchronised over the settled window. (B) Detuned to
+$\Om=3.40$ with a weaker drive, the same laser drifts: the pulse
+period no longer tracks the drive period. (C) Measured pulse period
+against drive period for a swept drive frequency; locked runs lie on
+the diagonal, drifting runs leave it. (D) The Arnold tongue recovered
+from the bisected edges, with the free-running frequency marked.}
+\label{fig:s3}
+\end{figure}
+
+%% =====================================================================
+\section{Numerical methods, stability and cost}
+\label{sec:traps}
+%% =====================================================================
+
+The assessment asks for analysis of algorithm stability, accuracy and
+complexity. Here those are not abstract concerns: four numerical traps had to be
+eliminated before any number in this report could be trusted, and each one
+produced a \emph{plausible but wrong} answer. A fifth, of a different kind, is
+the \emph{measurement} estimator of \S\ref{sec:stage1}: peaks converge from
+above during a ringdown, so a window that gives more peaks can give a worse
+period. Traps~1--4 are \emph{integration} errors, cured by refining the method;
+that one is \emph{statistical}, cured by averaging over the settled tail.
+
+\subsection{Trap 1: integrating the light directly}
+
+The switch-on transient spans $\ii$ from $10^{-3}$ to $60$, and an adaptive
+solver on $\ii$ directly undershoots below zero and then reports a spurious
+$10^{14}\%$ swing. Integrating $z=\log\ii$ instead is a change of variables, not
+an approximation, and makes positivity structural rather than hoped-for.
+
+\subsection{Trap 2: integrating in real time}
+
+Because $\gamma=0.01$, the gain takes $1/\gamma=100$ units of real time to
+respond while the light relaxes on a timescale of $1$. Over that wait the
+seeded photon density decays at the net rate $1+a=3$, i.e.\ like $\exp[-300]$,
+which underflows to zero: the seed dies before the gain arrives and the laser
+never switches on. The remedy is to integrate in \emph{slow time}
+$\tau_s=\gamma\tau=A_{21}t$ and carry $z=\ln\ii$,
+\begin{equation}
+\frac{\dd z}{\dd\tau_s}=\frac{n-a-1}{\gamma},\qquad
+\frac{\dd n}{\dd\tau_s}=P-n-n\,\ii ,
+\end{equation}
+which is \eqref{eq:stage1} in the $\tau_s$ ruler of \eqref{eq:taus}. The seed
+survives, and $\tau_s=4000$ is the horizon used for every run quoted below ---
+$4000$ population lifetimes, or $\tau=4\times10^{5}$ photon lifetimes. This is
+the single most important numerical decision in the study.
+
+\subsection{Trap 3: coarse sampling fabricating amplitudes}
+
+A pulse period is about $2$ and the spike is narrow. Sampling the settled tail
+every $5$ time units under-reports the peak by a factor of $48$ ($1.13$ against
+$54.19$ at step $0.01$) and gave a peak of $0.084$ at $P=3.002$, which reads as
+``no pulse'' where the laser is clearly pulsing. Sample at period$/100$ or finer,
+here $0.05$: the rate must resolve the fastest feature, not the sweep's
+politeness.
+
+\subsection{Trap 4: the stability test itself}
+
+\emph{Not every zero of $a_1a_2-a_3$ is a Hopf}: that expression also vanishes
+at a saddle-node, where $a_3\to0$ and all roots are real. At a genuine Hopf the
+roots are $r,\pm\mathrm{i}\omega$, so the code tests $\max\mathrm{Re}\,\lambda>0$
+together with the existence of a complex pair rather than the determinant
+condition. \emph{Choosing the wrong branch} is the second half of the same trap:
+below the fold \eqref{eq:quad} has two positive roots, the unstable middle
+branch and the stable upper one, and taking the minimum hands back the saddle;
+the correct root is the maximum.
+
+Two further hazards are worth recording. Siting a run \emph{exactly} on a fixed
+point is not a stability test --- \texttt{NDSolve}'s BDF solver pins the solution
+at perturbations $\le10^{-9}$ and only escapes at $\ge10^{-6}$ \cite{wolfram}
+--- so the bistability claim of \S\ref{sec:stage2} needed a deliberate
+$10^{-3}$ nudge. And Mathematica's \texttt{Return} inside \texttt{Do} aborts the
+\emph{entire} loop, silently truncating a table to its first failing row.
+
+\subsection{Accuracy and cost}
+
+After the fixes the scheme is \texttt{NDSolve} with \texttt{Method->"BDF"},
+appropriate because the system is stiff (stiffness ratio $\gamma^{-1}=100$),
+with \texttt{MaxSteps->Infinity}, acceptable because the horizons are finite, and
+with the step size set to resolve the pulse rather than the sweep. Cost is linear
+in the number of runs and independent of the stiffness ratio once BDF is used: a
+$\tau_s=4000$ integration costs $0.6$--$0.8\,$s, and stage~3 performs
+$\approx240$ such runs, giving a few minutes.
+
+%% =====================================================================
+\section{Discussion and wider design implications}
+\label{sec:discussion}
+%% =====================================================================
+
+\subsection{What the three stages, taken together, say}
+
+Read as a sequence, the stages answer the two design questions posed in
+\S\ref{sec:scope}. \emph{Will it pulse?} Stage~2 shows the answer is a
+\emph{finite window} in pump power, bounded below by a hard onset at $P=1+a_0$
+and above by a cycle fold; outside it the laser is either dark or steady. This
+hard, hysteretic onset is the behaviour reported for real self-pulsating and
+passively Q-switched lasers \cite{yamada1993}. No pump power makes a
+single-species laser pulse, and a wide pump band exists where a two-species
+laser is linearly unstable yet still dark. \emph{Can we force it to pulse at a
+chosen rate?} Stage~3 shows yes, within a capture range set by modulation
+depth --- roughly $12\%$ in frequency for $10\%$ modulation --- which turns the
+pulse train into a clock.
+
+\subsection{Design consequences worth stating to a hardware team}
+
+\emph{Threshold is set by outcoupling, not just absorption}:
+$P_{\rm thr}=1+a_0$, where the unity term is the useful output. Designing for
+a low threshold means reducing $a_0$, but a low $a_0$ also shrinks the fold
+separation and hence the pulsing window: the objectives conflict, and the model
+makes the trade-off explicit. \emph{Bleachability has an optimum}: the pulsing
+region in $s$ is bounded on both sides (\S\ref{sec:stage2}), closed below
+$s\approx1.65$ and above $s\approx32$, and widest near $s\approx5$, so ``more
+bleachable is better'' is false. \emph{Stronger time-scale separation widens the window}:
+decreasing $\gamma$ from $0.2$ to $0.005$ widens the pump window from nothing
+to $(2.418,5.916)$, so long-lived gain media and short photon lifetimes are
+both favourable. \emph{Hysteresis is a state-management problem}: in the
+$0.025$-wide band the laser's state depends on how it was started, so a system
+that pulses after a flash and stays dark after a gentle turn-on has a
+\emph{memory}, and a controller must command a deliberate start-up transient
+rather than just setting the pump. \emph{Onset jitter is a budget item}:
+because the onset is subcritical and the amplitude jumps from zero to
+$\approx51$, a laser started near threshold is extremely sensitive to small
+pump fluctuations.
+
+\subsection{Limitations}
+\label{sec:limits}
+
+The model is deliberately minimal, and each omission is specific.
+\emph{No noise}: onset statistics and pulse-train jitter require
+spontaneous-emission noise, so the deterministic model cannot predict the
+timing jitter that limits a real clock. \emph{One mode}: a real device has many
+longitudinal modes, and the mode competition and locking between them --- how
+real mode-locking produces pulses --- is absent, so this model describes
+self-pulsation and passive Q-switching, not mode-locking. \emph{No spatial
+dependence}: saturable absorbers are thin slabs seen at a different intensity
+from the gain medium, which would modify $s$ into an effective,
+geometry-dependent value. \emph{Homogeneous broadening only}: spectral hole
+burning and cross-relaxation are excluded, which overstates the available gain.
+\emph{Two effective levels}: as \S\ref{sec:stage1} sets out, the two levels are
+the laser levels of a four-level ion after adiabatic elimination, valid only
+when intraband relaxation is much faster than the pulse. A full four-level model
+would replace $\gamma(P-n-n\ii)$ with three coupled populations and, while the
+qualitative conclusions of stage~2 should survive, $P_{\rm fold}$ and the window
+edges would move; it is the extension the lecturer suggested and we did not
+implement. \emph{No coherence}: these are \emph{rate} equations, tracking
+populations and photon number rather than field amplitude and phase, so the
+$\sqrt{N}$ versus $N$ distinction between spontaneous and stimulated emission is
+not represented. \emph{No chaos search in the driven system}:
+\S\ref{sec:chaos} states this explicitly, and a Lyapunov-exponent map over
+$(m,\Om)$ is the missing experiment.
+
+\subsection{Falsifiable predictions}
+
+For the report to be worth anything the model must be able to be wrong. It
+predicts a hard (discontinuous) onset of pulsation as pump is raised; a pulse
+\emph{shape} that is a narrow spike of duty cycle $0.29$--$0.38$, not
+sinusoidal; a pulse period that \emph{shortens with pump} inside the window
+by a factor of $\approx28$ from $13.4$ to $0.46$; a bistable band immediately
+below the upper fold; and a capture range that grows \emph{linearly} with
+modulation depth. The first and fourth are the most distinctive: a device
+that turns on smoothly, or that shows no hysteresis at either edge, falsifies
+this model's parameter regime rather than merely its accuracy.
+
+%% =====================================================================
+\section{Conclusions}
+\label{sec:conclusions}
+%% =====================================================================
+
+A laser with a saturable absorber can be modelled as three coupled rate
+equations whose behaviour is organised by a single small parameter, the
+ratio $\gamma$ of photon to population lifetimes. Three conclusions
+survive both the analysis and the numerics:
+
+\begin{enumerate}
+\item \textbf{Equal bleachability forbids pulsation, provably.} At $s=1$ the
+  Routh margin factorises to $\gamma^2(1+\ii)[\ii+2\gamma(1+\ii)^2]$,
+  strictly positive, so no Hopf exists at any pump. Pulsation requires two
+  species that bleach at different rates. Being exact rather than numerical, it
+  also settles the degeneracy question: $s$ is not the Einstein ratio.
+\item \textbf{The pulsing window is finite, and its edges are asymmetric.} It
+  opens where the dark state goes transcritical at $P=1+a_0$, and closes on a
+  cycle fold near $P=4.884$. A wide band ($2.38<P<3.00$) is linearly unstable
+  yet globally dark, which is the single most important trap for a
+  stability-only analysis: between $P_{\rm fold}=2.33137$ and $2.3799$ the
+  lasing branch is a \emph{saddle} with two real unstable eigenvalues, and only
+  above $2.3799$ does a genuine Hopf pair appear. A $0.025$-wide bistable band
+  sits just below the upper edge.
+\item \textbf{The laser can be locked, and the rule is $\Om=2\pi/T$.} Modulation
+  depth $m$ buys a capture range of about $3.64\,m$ in $\Om$, i.e.\ $1.22\,m$
+  as a fraction. That linear growth is what the Adler phase equation predicts,
+  and the wedge is asymmetric because the underlying oscillation is a relaxation
+  rather than a sine.
+\end{enumerate}
+
+The model also demonstrates a methodological point the assessment rewards: four
+plausible numerical procedures each produced a confidently wrong answer, and
+each was caught only by cross-checking against an independent diagnostic.
+Non-dimensionalisation, slow-time integration, adequate sampling and
+correctly-posed stability tests are not hygiene; they are what makes the physics
+visible.
+
+%% =====================================================================
+\begin{thebibliography}{9}
+\label{sec:bib}
+
+\bibitem{einstein1917}
+A.~Einstein,
+\newblock Zur Quantentheorie der Strahlung,
+\newblock \emph{Physikalische Zeitschrift} \textbf{18}, 121--128 (1917).
+
+\bibitem{siegman1986}
+A.~E.~Siegman,
+\newblock \emph{Lasers},
+\newblock University Science Books, Mill Valley (1986).
+\newblock (Einstein coefficients, saturation, threshold and absorber
+  sections; the source for \eqref{eq:einstein} and \eqref{eq:thr}.)
+
+\bibitem{haken1985}
+H.~Haken,
+\newblock \emph{Light: Laser Light Dynamics}, vol.~2,
+\newblock North-Holland, Amsterdam (1985).
+\newblock (Class-B laser rate equations and the relaxation-oscillation
+  instability; \S\ref{sec:stage1} and \S\ref{sec:stage2}.)
+
+\bibitem{yamada1993}
+M.~Yamada,
+\newblock A theoretical analysis of self-sustained pulsation phenomena
+  in narrow-stripe semiconductor lasers,
+\newblock \emph{IEEE Journal of Quantum Electronics} \textbf{29}(5),
+1330--1336 (1993).
+\newblock (The self-pulsation mechanism in a semiconductor laser with a
+  saturable absorbing region; the source for the hard onset and the
+  finite pump window discussed in \S\ref{sec:discussion}.)
+
+\bibitem{strogatz2015}
+S.~H.~Strogatz,
+\newblock \emph{Nonlinear Dynamics and Chaos}, 2nd ed.,
+\newblock Westview Press (2015).
+\newblock (Hopf normal forms, subcritical bifurcations, Arnold tongues.)
+
+\bibitem{adler1946}
+R.~Adler,
+\newblock A study of locking phenomena in oscillators,
+\newblock \emph{Proceedings of the IRE} \textbf{34}(6), 351--357 (1946).
+
+\bibitem{pikovsky2001}
+A.~Pikovsky, M.~Rosenblum and J.~Kurths,
+\newblock \emph{Synchronization: A Universal Concept in Nonlinear Sciences},
+\newblock Cambridge University Press (2001).
+\newblock (Arnold tongues, phase locking of relaxation oscillators.)
+
+\bibitem{wolfram}
+Wolfram Research,
+\newblock \emph{NDSolve} and stiff ODE integration,
+\newblock Wolfram Language documentation (2024).
+
+\end{thebibliography}
+
+%% ---------------------------------------------------------------------
+\appendix
+\section{Mapping to the assessment criteria}
+\label{app:criteria}
+
+For the marker's convenience, this table records where each assessment
+criterion is met. Section numbers refer to this report; script names to
+\texttt{code/}.
+
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}>{\raggedright}p{7.1cm}>{\raggedright\arraybackslash}p{7.6cm}@{}}
+\toprule
+\textbf{Criterion} & \textbf{Where}\\
+\midrule
+Define the scope of the system in its own context &
+  \S\ref{sec:scope}: single-mode cavity, two species; the engineering
+  motivation (CW stability versus pulse generation) is stated first.\\
+Identify variables, parameters and assumptions &
+  \S\ref{sec:assumptions}: variable table, parameter table, and six
+  numbered assumptions (A1)--(A6), including the degeneracy discussion.\\
+Iteratively increase complexity from the smallest meaningful model &
+  Three explicit stages: \S\ref{sec:stage1} (2 variables) $\to$
+  \S\ref{sec:stage2} (3 variables) $\to$ \S\ref{sec:stage3} (driven).
+  Each stage ends by stating what the next must add and why.\\
+Implement the model numerically &
+  \texttt{stage1/2/3.wls}; ODEs integrated with \texttt{NDSolve},
+  results quoted and plotted in \S\ref{sec:stage1}--\ref{sec:stage3}.\\
+Evaluate characteristic units for scaling &
+  \S\ref{sec:nondim}: $\tau=A_{21}t/\gamma$, $\tau_s=\gamma\tau$, $\ii$, $P$.
+  $\gamma$ is identified as the small parameter and its consequences
+  traced through every later section.\\
+Analyse fixed points, phase-space regions and chaos &
+  Fixed points \S\ref{sec:stage1}.1 and \S\ref{sec:stage2}.2; phase
+  portraits Figure~\ref{fig:s1}D; a deliberate chaos test (separation
+  of trajectories) in \S\ref{sec:stage2}.\\
+Identify bifurcations and the parameters that drive them &
+  Hopf analysis with exact Routh--Hurwitz factorisation
+  \eqref{eq:s1margin}; subcritical onset; fold of the lasing branch;
+  cycle fold. Driven: Arnold tongue, \S\ref{sec:stage3}.\\
+Sensitivity to parameters and initial conditions &
+  Parameter sweeps in $\gamma$, $s$, $P$ (\S\ref{sec:stage2});
+  initial-condition sensitivity is the bistability experiment, which is
+  exactly an ensemble over initial conditions.\\
+Explain results and how they describe the system &
+  Every result is followed by interpretation, including where the linear
+  theory fails and why: the period-versus-prediction comparison of
+  \S\ref{sec:stage2}, and the five-regime table of \S\ref{sec:regimes}.\\
+Justify interventions with predictions &
+  \S\ref{sec:stage3} justifies the pump modulation and predicts a
+  capture range; \S\ref{sec:discussion} states five falsifiable
+  predictions for a hardware team.\\
+Represent results graphically &
+  Figures \ref{fig:s1}--\ref{fig:s3}: time evolution, phase portrait,
+  bifurcation/stability curves, amplitude branches, tongue.\\
+Use of animation or interactive plots &
+  \texttt{code/laser\_model.nb} Section 5 contains two \texttt{Manipulate}
+  cells (pump and bleachability; the linear stability map) and two
+  \texttt{Animate} cells (the phase plane closing on the limit cycle;
+  locked versus drifting). Section~\ref{app:repro} says how to run them.\\
+Present Wolfram notebook code clearly &
+  The notebook is 154 cells in nine numbered sections, every section
+  stating what is computed and why before the code appears, with 47
+  input cells and 76 explanatory text cells. Runs top to bottom in
+  about 7 minutes. \texttt{code/} also holds the six plain scripts and
+  \texttt{notebook\_output.txt}, the captured console output proving the
+  notebook body executes. See Appendix~\ref{app:repro}.\\
+Proper referencing &
+  Eight sources; Einstein's relations, Adler's locking result and the
+  Hopf/tongue theory are cited where used.\\
+\bottomrule
+\end{tabular}}
+
+\section{Reproducing the results}
+\label{app:repro}
+
+The submission contains one Wolfram notebook, six plain scripts, and a
+captured console log. The notebook is the readable narrative; the
+scripts are the fast route to checking a single number.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{@{}l p{0.5\textwidth} l@{}}
+\toprule
+\textbf{File} & \textbf{Produces} & \textbf{Runtime}\\
+\midrule
+\texttt{laser\_model.nb} & all figures, all quoted numbers, and the
+  interactive cells & $\approx$7 min\\
+\texttt{notebook\_mirror.wls} & code cells of the notebook, extracted
+  in order; produces \texttt{notebook\_output.txt} & $\approx$9 min\\
+\texttt{notebook\_output.txt} & captured console output of the notebook
+  body & --\\
+\texttt{stage1.wls} & \texttt{fig\_stage1.png}, \S\ref{sec:stage1} & $\approx$5 s\\
+\texttt{stage2.wls} & \texttt{fig\_stage2.png}, \S\ref{sec:stage2} & $\approx$3 min\\
+\texttt{stage3.wls} & \texttt{fig\_stage3.png}, \S\ref{sec:stage3} & $\approx$4 min\\
+\texttt{regen.wls} & regenerates \texttt{fig\_stage1.png} and
+  \texttt{fig\_stage2.png} from scratch; prints its own checks & $\approx$13 min\\
+\texttt{parsechk.wls} & syntax check of all four scripts & $\approx$2 s\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{The notebook.} Open \texttt{laser\_model.nb} in Mathematica
+and choose \emph{Evaluation \textgreater{} Evaluate Notebook}. It
+contains no external data and no absolute paths, so it works from any
+folder. It is organised as nine numbered sections: how to use it, the
+model, one section per stage, a section of interactive and animated
+cells, the assembled figure, discussion, and a note on reproduction.
+Every section states what is being computed and why before the code
+appears, and prints its results verbosely so any claim in this report
+can be checked against a print statement without re-deriving anything.
+
+The interactive material is in Section 5. Two \texttt{Manipulate} cells
+let the pump and the bleachability be dragged and the pulse train
+redrawn; two \texttt{Animate} cells show, first, the trajectory spiralling
+on to the limit cycle and, second, two drive frequencies side by side so
+the difference between locked and drifting is visible rather than
+inferred. These are deliberately separated from the evidence: the
+numbers quoted in this report come from fixed-parameter cells, which
+cannot drift when a control is moved.
+
+\paragraph{Why a captured log and not stored output cells.} Either the
+notebook's output cells are stored, in which case they may not
+correspond to the code shown, or they are empty, in which case the
+notebook gives no evidence that it runs. The third option is used here:
+\texttt{notebook\_output.txt} is the console output of a script
+automatically extracted from the notebook's own input cells, produced by
+\texttt{wolframscript}. It is therefore evidence about the code that is
+actually shipped, and it cannot silently diverge from it.
+
+\paragraph{The plain scripts.} Run any of them with
+\begin{verbatim}
+  wolframscript -file stage1.wls
+\end{verbatim}
+Each is self-contained and prints its results to standard output. Each
+documents, in comments at the point of use, the specific trap it avoids,
+so the code is also readable as an account of the numerical method.
+\texttt{parsechk.wls} parses all four scripts with
+\texttt{ToExpression[\ldots,Hold]} and reports any bracket or syntax
+error in about two seconds; it is run before each expensive integration,
+because a script that fails after four minutes of integration is an
+expensive way to discover a missing bracket.
+
+\section{Notation}
+\label{app:notation}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning}\\
+\midrule
+$\ii$ & scaled photon density\\
+$n$ & gain population inversion\\
+$a$ & absorber inversion\\
+$a_0$ & unbleached absorber loss\\
+$P$ & scaled pump rate\\
+$\Pzero$ & mean pump level when driven\\
+$m$ & pump modulation depth\\
+$\tilde\Om$ & scaled drive frequency, $\Omega/\gamma$ (per $\tau$)\\
+$\gamma$ & photon-to-population lifetime ratio\\
+$s$ & absorber bleachability ratio (not a degeneracy ratio)\\
+$\tau$ & time in photon lifetimes, $\tau=t/\tau_{\rm ph}=A_{21}t/\gamma$\\
+$\tau_s$ & time in population lifetimes, $\tau_s=\gamma\tau=A_{21}t$\\
+$z$ & $\log\ii$, the integrated variable\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}
