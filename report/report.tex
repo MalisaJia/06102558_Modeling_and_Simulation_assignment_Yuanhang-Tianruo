@@ -66,8 +66,8 @@ saturable absorber}
 \toprule
 Candidate IDs & \myCID\\
 Code repository & \myGitHub\\
-Body length (\S1--\S8, no figures or appendices) & $\approx$5\,000 words\\
-Figures / tables & 3 figures (14 panels), 8 tables\\
+Body length (\S1--\S8, no figures or appendices) & $\approx$4\,700 words\\
+Figures / tables & 3 figures (14 panels), 4 tables in the body\\
 Build & XeLaTeX, \texttt{tectonic -X compile report.tex}\\
 \bottomrule
 \end{tabular}
@@ -161,36 +161,17 @@ it. Runtime of the notebook is about seven minutes on one core.
 \label{sec:scope}
 %% =====================================================================
 
-\subsection{The system, in its engineering context}
+\subsection{The system and the research questions}
 
-A laser turns an incoherent \emph{pump} into coherent light, and a
-specification fixes its power, its wavelength and its \emph{time structure}.
-The time structure is where the interesting failures live: many settled designs
-refuse to be continuous-wave and emit a train of short spikes instead. This is
-\emph{self-pulsation}, and it arises when the cavity contains a \emph{saturable
-absorber} \textendash{} a material whose loss \emph{decreases} as the light
-through it grows.
+A laser turns an incoherent \emph{pump} into coherent light. Its output need
+not be continuous: when the cavity contains a \emph{saturable absorber}
+\textendash{} a material whose loss \emph{decreases} as the light through it
+grows \textendash{} the laser may stop emitting continuously and emit a train
+of short spikes instead. This is \emph{self-pulsation}.
 
-Whether that is a fault or a feature depends on the application. A laser that
-should be a stable communications source is unusable without external
-stabilisation if it spontaneously develops relaxation oscillations, so
-predicting \emph{whether} it pulses, and at what pump power, is a design
-requirement. A laser whose pulsation can be made regular and \emph{triggered}
-is a source of ultrashort pulses for pump--probe spectroscopy and optical clock
-distribution, and there the requirement is to \emph{synchronise} it to an
-external reference rather than suppress it. Both questions are answered by the
-same model: \emph{can we predict when a laser with a saturable absorber will
-pulse, and can we then force it to pulse at a chosen rate?}
-
-We treat laser dynamics rather than the module's suggested theme of population
-dynamics, with permission. The substitution preserves the mapping to the
-assessment criteria: the laser is a built device with numeric specifications
-(repetition rate, pulse width, jitter); it shares the
-ecological models' mathematical skeleton --- coupled nonlinear first-order
-equations, fixed points, Hopf bifurcations, relaxation cycles --- but with a far
-more extreme time-scale separation, which makes the numerics harder and so more
-instructive; and its pump is what a real engineer commands, the module's notion
-of \emph{intervention}.
+This report studies two theoretical questions: \emph{under what parameters does
+a laser with a saturable absorber self-pulse?} and \emph{under periodic driving,
+can its pulses lock to the drive frequency?}
 
 \subsection{Scope, variables and assumptions}
 \label{sec:assumptions}
@@ -825,24 +806,6 @@ oscillation rather than a sine, so its frequency responds unevenly to the pump
 (compare \eqref{eq:PofI} and the periods of \S\ref{sec:stage2}) and a symmetric
 textbook wedge would be wrong.
 
-\subsection{Where this stage stops}
-\label{sec:chaos}
-
-The lecturer's question \emph{can it go chaotic?} is answered negatively for the
-\emph{autonomous} model in \S\ref{sec:stage2}, but that answer does not carry
-over: stage~3 is a \emph{periodically forced} nonlinear oscillator, the
-canonical route to chaos. The mechanism is quasiperiodicity --- the drive adds a
-second frequency, and their ratio $\Omega/\sqrt{\gamma(P-1)}$ is the only
-ruler-free statement needed. When it is irrational the motion is on a two-torus;
-outside the tongues a forced relaxation oscillator with a strong enough drive
-generally breaks the torus by period-doubling and torus breakdown
-\cite{pikovsky2001,strogatz2015}. The 1:1 locked region is periodic, which is
-what the clock-recovery argument needs; a chaos search over the whole $(m,\Om)$
-plane is a separate study. The scanned region ($m\le0.40$, drive frequencies
-within $\pm25\%$ of the free rate) is narrow because the stage is about locking,
-not about destroying it; mapping the tongues further out and computing Lyapunov
-exponents is the natural next stage, and is flagged in \S\ref{sec:limits}.
-
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.95\textwidth]{figures/fig_stage3.png}
@@ -933,83 +896,21 @@ $\tau_s=4000$ integration costs $0.6$--$0.8\,$s, and stage~3 performs
 $\approx240$ such runs, giving a few minutes.
 
 %% =====================================================================
-\section{Discussion and wider design implications}
+\section{Discussion}
 \label{sec:discussion}
 %% =====================================================================
 
-\subsection{What the three stages, taken together, say}
-
-Read as a sequence, the stages answer the two design questions posed in
-\S\ref{sec:scope}. \emph{Will it pulse?} Stage~2 shows the answer is a
+Read as a sequence, the stages answer the two questions posed in
+\S\ref{sec:scope}. \emph{When does it pulse?} Stage~2 shows the answer is a
 \emph{finite window} in pump power, bounded below by a hard onset at $P=1+a_0$
 and above by a cycle fold; outside it the laser is either dark or steady. This
 hard, hysteretic onset is the behaviour reported for real self-pulsating and
 passively Q-switched lasers \cite{yamada1993}. No pump power makes a
 single-species laser pulse, and a wide pump band exists where a two-species
-laser is linearly unstable yet still dark. \emph{Can we force it to pulse at a
-chosen rate?} Stage~3 shows yes, within a capture range set by modulation
-depth --- roughly $12\%$ in frequency for $10\%$ modulation --- which turns the
-pulse train into a clock.
-
-\subsection{Design consequences worth stating to a hardware team}
-
-\emph{Threshold is set by outcoupling, not just absorption}:
-$P_{\rm thr}=1+a_0$, where the unity term is the useful output. Designing for
-a low threshold means reducing $a_0$, but a low $a_0$ also shrinks the fold
-separation and hence the pulsing window: the objectives conflict, and the model
-makes the trade-off explicit. \emph{Bleachability has an optimum}: the pulsing
-region in $s$ is bounded on both sides (\S\ref{sec:stage2}), closed below
-$s\approx1.65$ and above $s\approx32$, and widest near $s\approx5$, so ``more
-bleachable is better'' is false. \emph{Stronger time-scale separation widens the window}:
-decreasing $\gamma$ from $0.2$ to $0.005$ widens the pump window from nothing
-to $(2.418,5.916)$, so long-lived gain media and short photon lifetimes are
-both favourable. \emph{Hysteresis is a state-management problem}: in the
-$0.025$-wide band the laser's state depends on how it was started, so a system
-that pulses after a flash and stays dark after a gentle turn-on has a
-\emph{memory}, and a controller must command a deliberate start-up transient
-rather than just setting the pump. \emph{Onset jitter is a budget item}:
-because the onset is subcritical and the amplitude jumps from zero to
-$\approx51$, a laser started near threshold is extremely sensitive to small
-pump fluctuations.
-
-\subsection{Limitations}
-\label{sec:limits}
-
-The model omits seven things, and each omission has a specific consequence
-for the results above.
-\emph{No noise}: onset statistics and pulse-train jitter require
-spontaneous-emission noise, so the deterministic model cannot predict the
-timing jitter that limits a real clock. \emph{One mode}: a real device has many
-longitudinal modes, and the mode competition and locking between them --- how
-real mode-locking produces pulses --- is absent, so this model describes
-self-pulsation and passive Q-switching, not mode-locking. \emph{No spatial
-dependence}: saturable absorbers are thin slabs seen at a different intensity
-from the gain medium, which would modify $s$ into an effective,
-geometry-dependent value. \emph{Homogeneous broadening only}: spectral hole
-burning and cross-relaxation are excluded, which overstates the available gain.
-\emph{Two effective levels}: as \S\ref{sec:stage1} sets out, the two levels are
-the laser levels of a four-level ion after adiabatic elimination, valid only
-when intraband relaxation is much faster than the pulse. A full four-level model
-would replace $\gamma(P-n-n\ii)$ with three coupled populations and, while the
-qualitative conclusions of stage~2 should survive, $P_{\rm fold}$ and the window
-edges would move; it is the extension the lecturer suggested and we did not
-implement. \emph{No coherence}: these are \emph{rate} equations, tracking
-populations and photon number rather than field amplitude and phase, so the
-$\sqrt{N}$ versus $N$ distinction between spontaneous and stimulated emission is
-not represented. \emph{No chaos search in the driven system}:
-\S\ref{sec:chaos} states this explicitly, and a Lyapunov-exponent map over
-$(m,\Om)$ is the missing experiment.
-
-\subsection{Falsifiable predictions}
-
-The model predicts a hard (discontinuous) onset of pulsation as pump is raised; a pulse
-\emph{shape} that is a narrow spike of duty cycle $0.29$--$0.38$, not
-sinusoidal; a pulse period that \emph{shortens with pump} inside the window
-by a factor of $\approx28$ from $13.4$ to $0.46$; a bistable band immediately
-below the upper fold; and a capture range that grows \emph{linearly} with
-modulation depth. The first and fourth are the most distinctive: a device
-that turns on smoothly, or that shows no hysteresis at either edge, falsifies
-this model's parameter regime rather than merely its accuracy.
+laser is linearly unstable yet still dark. \emph{Can it be locked when driven?}
+Stage~3 shows yes, within a capture range set by modulation depth --- roughly
+$12\%$ in frequency for $10\%$ modulation --- at which point the pulse train
+becomes a clock.
 
 %% =====================================================================
 \section{Conclusions}
@@ -1155,8 +1056,7 @@ Explain results and how they describe the system &
   \S\ref{sec:stage2}, and the five-regime table of \S\ref{sec:regimes}.\\
 Justify interventions with predictions &
   \S\ref{sec:stage3} justifies the pump modulation and predicts a
-  capture range; \S\ref{sec:discussion} states five falsifiable
-  predictions for a hardware team.\\
+  capture range that grows linearly with modulation depth.\\
 Represent results graphically &
   Figures \ref{fig:s1}--\ref{fig:s3}: time evolution, phase portrait,
   bifurcation/stability curves, amplitude branches, tongue.\\
